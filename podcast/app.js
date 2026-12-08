@@ -1,129 +1,223 @@
-const $ = selector => document.querySelector(selector);
+const queueButton = document.querySelector('#queue-view');
+const heardButton = document.querySelector('#heard-view');
+const editionPicker = document.querySelector('#edition-picker');
+const editionControl = document.querySelector('#edition-control');
+const search = document.querySelector('#search');
+const list = document.querySelector('#episode-list');
+const status = document.querySelector('#results-status');
+const storageNotice = document.querySelector('#storage-notice');
+
+const storagePrefix = 'great-question:heard:v1:';
+const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const safeURL = value => { try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? escapeHTML(url.href) : '#'; } catch { return '#'; } };
-const dateLabel = (date, short = false) => new Intl.DateTimeFormat('en-US', {month:short ? 'short' : 'long',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(`${date}T12:00:00Z`));
-const playIcon = '<svg class="play-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5v13l11-6.5z"/></svg>';
-const external = 'target="_blank" rel="noopener noreferrer"';
+
 let editions = [];
 let selectedEdition;
+let details = {};
+let episodesById = new Map();
+let heard = readHeard();
+let viewingHeard = false;
+let storageAvailable = true;
 
-function reactionCount(pick) {
-  return `${pick.count_type === 'minimum' ? 'At least ' : ''}${pick.reaction_count} verified ${pick.reaction_count === 1 ? 'reaction' : 'reactions'}`;
+function readHeard() {
+  const result = new Map();
+  try {
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index);
+      if (!key?.startsWith(storagePrefix)) continue;
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (saved?.episode?.id === key.slice(storagePrefix.length) && Number.isFinite(saved.savedAt)) {
+        result.set(saved.episode.id, saved);
+      }
+    }
+  } catch {
+    return result;
+  }
+  return result;
 }
 
-function renderFeature(pick) {
-  if (!pick) {
-    $('#featured').innerHTML = '<div class="empty-state">No picks were verified for this edition. Explore another week in the archive.</div>';
-    $('#featured').setAttribute('aria-busy', 'false');
-    return;
+function webURL(value) {
+  try {
+    const { href, protocol } = new URL(value);
+    return protocol === 'https:' || protocol === 'http:' ? href : '';
+  } catch {
+    return '';
   }
-  $('#featured').innerHTML = `<article class="featured-card">
-    <div class="featured-question">
-      <p class="eyebrow">A question worth sitting with</p>
-      <h2>${escapeHTML(pick.question)}</h2>
-      <p class="question-note">The interviewer’s question, paraphrased</p>
+}
+
+function episodeView(pick) {
+  const info = details[pick.id];
+  return {
+    id: pick.id,
+    title: pick.episode_title,
+    show: pick.show,
+    guest: pick.guest,
+    subject: pick.subject,
+    summary: info?.summary || (pick.guest && pick.subject ? `${pick.guest} on ${pick.subject.toLocaleLowerCase()}.` : ''),
+    artwork: info?.artwork || '',
+    listen: pick.listen_url,
+  };
+}
+
+function renderEpisode(episode) {
+  const { id, title, show, summary, artwork, listen } = episode;
+  const art = /^artwork\/[a-z0-9-]+\.(webp|jpg|png)$/.test(artwork);
+  const initials = show.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+  const url = webURL(listen);
+  const moveLabel = viewingHeard ? 'Restore' : 'Mark heard';
+  return `<article class="episode" aria-labelledby="title-${escapeHTML(id)}">
+    <div class="episode-art" aria-hidden="true">
+      <span>${escapeHTML(initials)}</span>
+      ${art ? `<img src="./${artwork}" alt="" width="128" height="128" loading="lazy" decoding="async">` : ''}
     </div>
-    <div class="featured-detail">
-      <p class="topic">${escapeHTML(pick.subject)}</p>
-      <p class="featured-reaction">“${escapeHTML(pick.reaction)}”</p>
-      <p class="featured-credit">${escapeHTML(pick.guest)} · ${escapeHTML(pick.show)}</p>
-      <p class="featured-why">${escapeHTML(pick.why_listen)}</p>
-      <div class="feature-actions"><a class="button" href="${safeURL(pick.listen_url)}" ${external}>${playIcon} Listen to the conversation</a><a class="text-link" href="#episode-${escapeHTML(pick.id)}">Explore this pick</a></div>
+    <div class="episode-copy">
+      <h2 id="title-${escapeHTML(id)}">${escapeHTML(title)}</h2>
+      <p class="show-name">${escapeHTML(show)}</p>
+      ${summary ? `<p class="episode-summary">${escapeHTML(summary)}</p>` : ''}
+      <div class="episode-actions">
+        ${url ? `<a class="listen-link" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" aria-label="Listen to ${escapeHTML(title)}">Listen</a>` : ''}
+        <button class="move-episode" type="button" data-episode="${escapeHTML(id)}" aria-label="${moveLabel}: ${escapeHTML(title)}">${moveLabel}</button>
+      </div>
     </div>
   </article>`;
-  $('#featured').setAttribute('aria-busy', 'false');
 }
 
-function renderEvidence(pick) {
-  return `<details><summary>Behind the pick</summary><div class="evidence-content">
-    <h4>${escapeHTML(pick.episode_title)}</h4>
-    <p><strong>${escapeHTML(reactionCount(pick))}.</strong> ${escapeHTML(pick.count_note)}</p>
-    ${pick.evidence.map(moment => `<div class="evidence-moment">
-      <p><strong>Question:</strong> ${escapeHTML(moment.question)}</p>
-      <p><strong>Reaction:</strong> “${escapeHTML(moment.reaction)}”</p>
-      <p>${escapeHTML(moment.answer_summary)}</p>
-      <p class="locator">${escapeHTML(moment.locator)}</p>
-      <a class="source-link" href="${safeURL(moment.source_url)}" ${external}>Read the source transcript</a>
-    </div>`).join('')}
-    <div class="evidence-moment"><p class="locator">Transcript checked ${dateLabel(pick.verified_on)}. Episode published ${dateLabel(pick.published_date)}.</p></div>
-  </div></details>`;
+function availableEpisodes() {
+  if (viewingHeard) {
+    return [...heard.values()]
+      .sort((a, b) => b.savedAt - a.savedAt)
+      .map(({ episode }) => episodesById.get(episode.id) ?? episode);
+  }
+  return (selectedEdition?.picks ?? [])
+    .filter(pick => !heard.has(pick.id))
+    .map(pick => episodesById.get(pick.id));
 }
 
-function renderPicks() {
-  const query = $('#search').value.trim().toLocaleLowerCase();
-  const picks = selectedEdition.picks.filter(pick => [pick.subject,pick.guest,pick.show,pick.question,pick.episode_title,pick.why_listen].some(text => text.toLocaleLowerCase().includes(query)));
-  $('#results-status').textContent = `${picks.length} ${picks.length === 1 ? 'pick' : 'picks'}${query ? ' matching your search' : ' in this edition'}.`;
-  $('#episode-list').innerHTML = picks.length ? picks.map(pick => `<article class="episode" id="episode-${escapeHTML(pick.id)}" aria-labelledby="title-${escapeHTML(pick.id)}">
-    <div class="episode-meta">
-      <span class="topic">${escapeHTML(pick.subject)}</span>
-      <h3 id="title-${escapeHTML(pick.id)}">${escapeHTML(pick.guest)}</h3>
-      <p class="show-name">${escapeHTML(pick.show)}</p>
-      <p class="publish-date">Published ${dateLabel(pick.published_date,true)}</p>
-      ${pick.older_standout ? '<span class="older-badge">Older standout</span>' : ''}
-    </div>
-    <div class="episode-content">
-      <p class="question-text">${escapeHTML(pick.question)}</p>
-      <div class="reaction-line"><span class="reaction-quote">“${escapeHTML(pick.reaction)}”</span><span class="reaction-count">${escapeHTML(reactionCount(pick))}</span></div>
-      <p class="why-listen">${escapeHTML(pick.why_listen)}</p>
-      <div class="episode-actions"><a class="listen-link" href="${safeURL(pick.listen_url)}" ${external} aria-label="Listen to ${escapeHTML(pick.episode_title)}">${playIcon} Listen to episode</a><a class="text-link" href="${safeURL(pick.transcript_url)}" ${external}>Read transcript</a></div>
-      ${renderEvidence(pick)}
-    </div>
-  </article>`).join('') : `<div class="empty-state"><p>${query ? 'No conversations match that search.' : 'No verified picks in this edition.'}</p>${query ? '<button id="clear-search" type="button">Clear search</button>' : ''}</div>`;
-  $('#clear-search')?.addEventListener('click', () => { $('#search').value = ''; renderPicks(); $('#search').focus(); });
-  $('#episode-list').setAttribute('aria-busy','false');
+function renderList() {
+  if (!selectedEdition) return;
+  const query = search.value.trim().toLocaleLowerCase();
+  const episodes = availableEpisodes().filter(episode =>
+    [episode.title, episode.show, episode.guest, episode.subject, episode.summary]
+      .some(text => text?.toLocaleLowerCase().includes(query))
+  );
+  if (episodes.length) {
+    list.innerHTML = episodes.map(renderEpisode).join('');
+  } else {
+    const message = viewingHeard ? 'Your Heard list is empty.' : 'You’re caught up for this edition.';
+    list.innerHTML = query
+      ? '<p class="list-state">No matching episodes. <button id="clear-search" type="button">Clear search</button></p>'
+      : `<p class="list-state">${message}</p>`;
+  }
+  list.setAttribute('aria-busy', 'false');
+  return episodes.length;
 }
 
-function chooseEdition(date) {
-  selectedEdition = editions.find(edition => edition.edition_date === date) ?? editions[0];
-  const isLatest = selectedEdition === editions[0];
-  $('#edition-picker').value = selectedEdition.edition_date;
-  $('#edition-label').textContent = isLatest ? 'Latest edition' : 'From the archive';
-  $('#edition-date').textContent = dateLabel(selectedEdition.edition_date);
-  $('#edition-count').textContent = `${selectedEdition.picks.length} transcript-verified ${selectedEdition.picks.length === 1 ? 'conversation' : 'conversations'}`;
-  $('#picks-heading').textContent = isLatest ? 'This week’s listening.' : 'From the listening journal.';
-  $('#edition-summary').textContent = selectedEdition.summary;
-  $('#search').value = '';
+function setView(showHeard) {
+  viewingHeard = showHeard;
+  queueButton.setAttribute('aria-pressed', String(!showHeard));
+  heardButton.setAttribute('aria-pressed', String(showHeard));
+  editionControl.hidden = showHeard;
+  search.value = '';
+  renderList();
+  status.textContent = showHeard ? 'Showing heard episodes.' : 'Showing episodes to listen to.';
+}
+
+function changeEdition() {
+  selectedEdition = editions.find(edition => edition.edition_date === editionPicker.value) ?? editions[0];
   const url = new URL(location.href);
-  if (isLatest) url.searchParams.delete('edition'); else url.searchParams.set('edition',selectedEdition.edition_date);
-  history.replaceState(null,'',url);
-  renderFeature(selectedEdition.picks[0]);
-  renderPicks();
+  if (selectedEdition === editions[0]) url.searchParams.delete('edition');
+  else url.searchParams.set('edition', selectedEdition.edition_date);
+  history.replaceState(null, '', url);
+  search.value = '';
+  renderList();
+}
+
+function moveEpisode(button) {
+  const id = button.dataset.episode;
+  const key = storagePrefix + id;
+  const index = [...list.querySelectorAll('.move-episode')].indexOf(button);
+  const episode = viewingHeard ? heard.get(id)?.episode : episodesById.get(id);
+  if (!episode) return;
+
+  if (viewingHeard) heard.delete(id);
+  else heard.set(id, { episode, savedAt: Date.now() });
+
+  try {
+    if (viewingHeard) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(heard.get(id)));
+  } catch {
+    storageAvailable = false;
+    storageNotice.hidden = false;
+  }
+
+  renderList();
+  const remaining = list.querySelectorAll('.move-episode');
+  (remaining[Math.min(index, remaining.length - 1)] ?? list).focus();
+  status.textContent = viewingHeard ? 'Restored to your listening list.' : 'Moved to Heard.';
+}
+
+async function json(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`Could not load ${path}`);
+  return response.json();
 }
 
 async function init() {
+  list.setAttribute('aria-busy', 'true');
+  list.innerHTML = '<p class="list-state">Loading episodes…</p>';
   try {
-    const response = await fetch('./data/catalog.json', {cache:'no-store'});
-    if (!response.ok) throw new Error(`Edition data returned ${response.status}`);
-    const catalog = await response.json();
-    editions = catalog.editions.sort((a,b) => b.edition_date.localeCompare(a.edition_date));
-    if (!editions.length) throw new Error('No editions are available');
-    $('#edition-picker').innerHTML = editions.map((edition,index) => `<option value="${escapeHTML(edition.edition_date)}">${dateLabel(edition.edition_date,true)}${index === 0 ? ' · Latest' : ''}</option>`).join('');
-    chooseEdition(new URLSearchParams(location.search).get('edition'));
-    $('#edition-picker').addEventListener('change',event => chooseEdition(event.target.value));
-    $('#search').addEventListener('input',renderPicks);
-    document.querySelector('a[href="#edition-control"]').addEventListener('click', () => $('#edition-picker').focus({preventScroll:true}));
+    const [catalog, episodeDetails] = await Promise.all([
+      json('./data/catalog.json'),
+      json('./data/details.json').catch(() => ({})),
+    ]);
+    editions = catalog.editions.sort((a, b) => b.edition_date.localeCompare(a.edition_date));
+    if (!editions.length) throw new Error('No editions');
+    details = episodeDetails;
+    episodesById = new Map();
+    for (const edition of editions) {
+      for (const pick of edition.picks) {
+        if (!episodesById.has(pick.id)) episodesById.set(pick.id, episodeView(pick));
+      }
+    }
+    editionPicker.replaceChildren(...editions.map((edition, index) => {
+      const date = dateFormat.format(new Date(`${edition.edition_date}T12:00:00Z`));
+      return new Option(index === 0 ? `Latest · ${date}` : date, edition.edition_date);
+    }));
+    const date = new URLSearchParams(location.search).get('edition');
+    editionPicker.value = editions.find(edition => edition.edition_date === date)?.edition_date ?? editions[0].edition_date;
+    editionPicker.disabled = false;
+    search.disabled = false;
+    changeEdition();
   } catch (error) {
     console.error(error);
-    $('#featured').innerHTML = '<div class="error-state"><strong>The listening journal couldn’t load.</strong><p>Refresh the page to try again. If this continues, check that the edition data is available.</p><button class="button" type="button" id="retry-load">Try again</button></div>';
-    $('#featured').setAttribute('aria-busy','false');
-    $('#episode-list').setAttribute('aria-busy','false');
-    $('#edition-date').textContent = 'Edition unavailable';
-    $('#retry-load').addEventListener('click',init);
+    list.setAttribute('aria-busy', 'false');
+    list.innerHTML = '<p class="list-state">Episodes couldn’t load. <button id="retry-load" type="button">Try again</button></p>';
   }
 }
-await init();
 
-// Only the local preview polls for source edits; exported pages are self-contained.
-if (['localhost','127.0.0.1'].includes(location.hostname)) {
-  let previousVersion;
-  setInterval(async () => {
-    if (document.hidden) return;
-    try {
-      const response = await fetch('/__version', {cache:'no-store'});
-      if (!response.ok) return;
-      const version = await response.text();
-      if (previousVersion && version !== previousVersion) location.reload();
-      previousVersion = version;
-    } catch { /* The preview server may be restarting. */ }
-  },2000);
-}
+queueButton.addEventListener('click', () => setView(false));
+heardButton.addEventListener('click', () => setView(true));
+editionPicker.addEventListener('change', changeEdition);
+search.addEventListener('input', () => {
+  const count = renderList();
+  if (count !== undefined) status.textContent = `${count} ${count === 1 ? 'episode' : 'episodes'} found.`;
+});
+list.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (button?.matches('.move-episode')) moveEpisode(button);
+  if (button?.id === 'retry-load') init();
+  if (button?.id === 'clear-search') {
+    search.value = '';
+    renderList();
+    search.focus();
+  }
+});
+list.addEventListener('error', event => {
+  if (event.target.matches('img')) event.target.hidden = true;
+}, true);
+window.addEventListener('storage', event => {
+  if (!storageAvailable || (event.key && !event.key.startsWith(storagePrefix))) return;
+  heard = readHeard();
+  renderList();
+});
+await init();

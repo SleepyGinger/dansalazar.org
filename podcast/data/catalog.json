@@ -1,0 +1,402 @@
+{
+  "editions": [
+    {
+      "schema_version": 1,
+      "edition_date": "2026-12-06",
+      "timezone": "America/Los_Angeles",
+      "title": "Great Question",
+      "summary": "Five transcript-verified conversations across literacy, money, photography, ecology, and golf. All were published within the past 60 days; none repeats the previous 90 days of editions.",
+      "picks": [
+        {
+          "id": "common-reader-james-marriott-2026-10-07",
+          "rank": 1,
+          "subject": "Literacy and democracy",
+          "show": "The Common Reader",
+          "episode_title": "James Marriott and the Death of Civilization",
+          "guest": "James Marriott",
+          "published_date": "2026-10-07",
+          "listen_url": "https://www.commonreader.co.uk/p/james-marriott-and-the-death-of-civilization",
+          "transcript_url": "https://www.commonreader.co.uk/p/james-marriott-and-the-death-of-civilization",
+          "metadata_url": "https://www.commonreader.co.uk/p/james-marriott-and-the-death-of-civilization?post_id=218978290&publication_id=120973&r=7ajht&triedRedirect=true",
+          "question": "Given his warning about declining reading and democracy, what would the most plausible optimistic outcome look like?",
+          "reaction": "nobody has ever asked me",
+          "reaction_count": 3,
+          "count_type": "minimum",
+          "count_note": "Three explicit good-question or novelty moments verified in a full-transcript variant search. The opening teaser duplicates the first answer and is counted once; a later good-question remark about television is self-posed and excluded. Additional enthusiasm about a host question in Dueling Crises is not included in this conservative minimum.",
+          "why_listen": "Oliver surprises a committed pessimist into considering optimism, then presses him to think through the limits of his argument.",
+          "older_standout": false,
+          "verified_on": "2026-12-06",
+          "evidence": [
+            {
+              "locator": "The Reading Crisis, opening question after introduction; transcript lines 66-76",
+              "speaker": "James Marriott",
+              "question": "What is the likeliest hopeful outcome if society gets through the reading crisis?",
+              "reaction": "nobody has ever asked me",
+              "answer_summary": "Marriott considers stagnation as a hopeful outcome, then reasons through how even stalled modern living standards would compare with earlier societies.",
+              "source_url": "https://www.commonreader.co.uk/p/james-marriott-and-the-death-of-civilization"
+            },
+            {
+              "locator": "The Impact of AI, host's followup about AI replacing print culture; transcript lines 85-91",
+              "speaker": "James Marriott",
+              "question": "Could AI carry the values of print culture into the future and partly replace it?",
+              "reaction": "Good question",
+              "answer_summary": "He considers the possibility but distinguishes text conversations from visual uses and examines how commercial incentives might affect the outcome.",
+              "source_url": "https://www.commonreader.co.uk/p/james-marriott-and-the-death-of-civilization"
+            },
+            {
+              "locator": "Economics of the Reading Crisis; transcript lines 202-208",
+              "speaker": "James Marriott",
+              "question": "If declining literacy is so serious, when should its effects become visible in economic output?",
+              "reaction": "Good question",
+              "answer_summary": "He admits uncertainty and tests whether machine-assisted work could maintain output even while human capabilities or political institutions deteriorate.",
+              "source_url": "https://www.commonreader.co.uk/p/james-marriott-and-the-death-of-civilization"
+            }
+          ]
+        },
+        {
+          "id": "time-sensitive-mona-chalabi-2026-10-28",
+          "rank": 2,
+          "subject": "Money, identity, and journalism",
+          "show": "Time Sensitive",
+          "episode_title": "Mona Chalabi on Why We Should Talk More Often About Money",
+          "guest": "Mona Chalabi",
+          "published_date": "2026-10-28",
+          "listen_url": "https://www.timesensitive.fm/episode/mona-chalabi-on-why-we-should-talk-more-often-about-money",
+          "transcript_url": "https://www.timesensitive.fm/episode/mona-chalabi-on-why-we-should-talk-more-often-about-money",
+          "metadata_url": "https://www.timesensitive.fm/episodes",
+          "question": "Where do you personally splurge, and where are you reluctant to spend?",
+          "reaction": "great question",
+          "reaction_count": 3,
+          "count_type": "minimum",
+          "count_note": "Three explicit good/great-question responses by Mona Chalabi to Spencer Bailey. Full official transcript reviewed with question, asked, never and thought-of searches. Excludes Bailey's own good-question reaction at line 146 and the broader excellent-way-of-putting-it compliment at line 463; therefore a conservative minimum.",
+          "why_listen": "Her frank account of spending, housing, and insecurity makes the conversation about money unusually personal.",
+          "older_standout": false,
+          "verified_on": "2026-12-05",
+          "evidence": [
+            {
+              "locator": "Official transcript lines 232-236; discussion of selecting ten book subjects",
+              "speaker": "Mona Chalabi",
+              "question": "How did she select the ten people profiled in her book?",
+              "reaction": "good question",
+              "answer_summary": "She admits how badly she underestimated recruitment time, then explains her effort to find varied lives without turning people into demographic symbols.",
+              "source_url": "https://www.timesensitive.fm/episode/mona-chalabi-on-why-we-should-talk-more-often-about-money"
+            },
+            {
+              "locator": "Official transcript lines 313-334; personal spending discussion",
+              "speaker": "Mona Chalabi",
+              "question": "Where does she splurge, and where does she avoid spending?",
+              "reaction": "great question",
+              "answer_summary": "She contrasts reluctance to pay for personal care with buying a large home, then reflects on the emotional security she associates with ownership.",
+              "source_url": "https://www.timesensitive.fm/episode/mona-chalabi-on-why-we-should-talk-more-often-about-money"
+            },
+            {
+              "locator": "Official transcript lines 350-355; journalistic objectivity discussion",
+              "speaker": "Mona Chalabi",
+              "question": "When did she stop believing that excluding herself from a story made it more truthful?",
+              "reaction": "good question",
+              "answer_summary": "She revisits an early statistics story and readers' objections to the assumptions she had mistaken for neutral reporting.",
+              "source_url": "https://www.timesensitive.fm/episode/mona-chalabi-on-why-we-should-talk-more-often-about-money"
+            }
+          ]
+        },
+        {
+          "id": "frames-stephen-wilkes-2026-11-19",
+          "rank": 3,
+          "subject": "Photography and creative practice",
+          "show": "FRAMES Photography Podcast",
+          "episode_title": "Stephen Wilkes",
+          "guest": "Stephen Wilkes",
+          "published_date": "2026-11-19",
+          "listen_url": "https://readframes.com/frames-photography-podcast-with-stephen-wilkes/",
+          "transcript_url": "https://podcastrex.com/shows/frames-photography-podcast/stephen-wilkes/transcript",
+          "metadata_url": "https://podcasts.apple.com/us/podcast/stephen-wilkes/id1487231767?i=1000802862975",
+          "question": "As you changed over five years photographing Ellis Island, did that change become visible in the later pictures?",
+          "reaction": "great, great question",
+          "reaction_count": 1,
+          "count_type": "exact",
+          "count_note": "Full-transcript searches for question, never, asked, thought, wow, nobody, and interesting-question variants; one qualifying host question. At 49:03 Wilkes returns to the same question, praises it again, and extends the answer; this continuation is not counted separately. SPEAKER_00 is Wilkes; SPEAKER_02 is host W. Scott Olsen, established in the introduction and interview context.",
+          "why_listen": "Wilkes traces how empty rooms acquired emotional meaning through years of looking, then returns to the question later to reconsider another long-running project.",
+          "older_standout": false,
+          "verified_on": "2026-12-06",
+          "evidence": [
+            {
+              "locator": "Question 33:09; reaction 33:34; answer 33:34–37:08; later return 49:03–50:10",
+              "speaker": "Stephen Wilkes",
+              "question": "Did five years of personal change alter the Ellis Island photographs?",
+              "reaction": "great, great question",
+              "answer_summary": "He describes discovering an emotional thread in deserted rooms, links it to his mother's childhood escape from Austria, and later reopens the question to examine the evolution of Day to Night.",
+              "source_url": "https://podcastrex.com/shows/frames-photography-podcast/stephen-wilkes/transcript"
+            }
+          ]
+        },
+        {
+          "id": "great-simplification-yadvinder-malhi-2026-11-25",
+          "rank": 4,
+          "subject": "Ecology and nature recovery",
+          "show": "The Great Simplification",
+          "episode_title": "Nature Resilience: The Overshadowed Sibling of Climate Action",
+          "guest": "Yadvinder Malhi",
+          "published_date": "2026-11-25",
+          "listen_url": "https://www.thegreatsimplification.com/episode/244-yadvinder-malhi",
+          "transcript_url": "https://www.thegreatsimplification.com/wp-content/uploads/2026/11/TGS-224-Yadvinder-Malhi-Transcript.pdf",
+          "metadata_url": "https://www.thegreatsimplification.com/episode/244-yadvinder-malhi",
+          "question": "What are we actually trying to restore when we talk about nature recovery?",
+          "reaction": "good, great question",
+          "reaction_count": 2,
+          "count_type": "exact",
+          "count_note": "Two distinct guest responses to Nate Hagens; full-PDF variant search excludes later self-referential discussion and host speech.",
+          "why_listen": "Malhi turns a basic definition into a thoughtful exploration of local restoration, ecological values, and our relationship with the living world.",
+          "older_standout": false,
+          "verified_on": "2026-12-06",
+          "evidence": [
+            {
+              "locator": "07:16 host question; 07:33 guest reaction; PDF pages 4–5",
+              "speaker": "Yadvinder Malhi",
+              "question": "What do we overlook when we value forests mainly for their carbon?",
+              "reaction": "great question",
+              "answer_summary": "He weighs conservation funding against the danger of treating carbon accounting as a worldview or an excuse for continued emissions.",
+              "source_url": "https://www.thegreatsimplification.com/wp-content/uploads/2026/11/TGS-224-Yadvinder-Malhi-Transcript.pdf"
+            },
+            {
+              "locator": "21:22 host question; 21:46 guest reaction; PDF pages 13–14",
+              "speaker": "Yadvinder Malhi",
+              "question": "What are we actually trying to restore through nature recovery?",
+              "reaction": "good, great question",
+              "answer_summary": "He connects criticism from Brazilian colleagues to restoration at home, then argues for improving relationships with nature rather than recreating a fixed past.",
+              "source_url": "https://www.thegreatsimplification.com/wp-content/uploads/2026/11/TGS-224-Yadvinder-Malhi-Transcript.pdf"
+            }
+          ]
+        },
+        {
+          "id": "cart-barn-bill-bergin-part-1-2026-11-18",
+          "rank": 5,
+          "subject": "Golf and competitive confidence",
+          "show": "The Cart Barn Podcast",
+          "episode_title": "Bill Bergin, Part 1: A 66 at St Andrews, Nick Faldo and the Putt That Cost Him His Card",
+          "guest": "Bill Bergin",
+          "published_date": "2026-11-18",
+          "listen_url": "https://podcasts.apple.com/us/podcast/bill-bergin-part-1-a-66-at-st-andrews-nick-faldo/id1767227653?i=1000802703947",
+          "transcript_url": "https://cartbarnpodcast.com/episodes/bill-bergin-part-1-a-66-at-st-andrews-nick-faldo-and-the-putt-that-cost-him-his-card/transcript",
+          "metadata_url": "https://cartbarnpodcast.com/episodes/bill-bergin-part-1-a-66-at-st-andrews-nick-faldo-and-the-putt-that-cost-him-his-card/transcript",
+          "question": "What special strength made him such a successful competitive golfer?",
+          "reaction": "that's a great question",
+          "reaction_count": 1,
+          "count_type": "exact",
+          "count_note": "One qualifying moment in the publisher transcript after full-page searches for good/great/interesting question, never, asked and thought. The published transcript includes the longer conversation beyond Part 1, but this response at 32:35 is within the 38:46 Part 1 and explicitly described in its show notes.",
+          "why_listen": "A question about his greatest strength prompts a candid explanation of how the same imagination that enabled great shots also fed debilitating doubt.",
+          "older_standout": false,
+          "verified_on": "2026-12-06",
+          "evidence": [
+            {
+              "locator": "Question 31:59; response 32:35-33:42; transcript lines 255-263",
+              "speaker": "Bill Bergin",
+              "question": "Was his competitive edge a particular skill, a mental quality, or something else?",
+              "reaction": "great question",
+              "answer_summary": "Bergin first names his comfort on difficult courses, then reconsiders his confidence as both advantage and weakness: vivid belief helped him execute shots, while imagining failure more often undermined him.",
+              "source_url": "https://cartbarnpodcast.com/episodes/bill-bergin-part-1-a-66-at-st-andrews-nick-faldo-and-the-putt-that-cost-him-his-card/transcript"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "edition_date": "2026-11-28",
+      "timezone": "America/Los_Angeles",
+      "title": "Great Question",
+      "summary": "Five transcript-verified interviews, ranked by guest engagement with recency and subject variety considered. Three recent releases and two older standouts. Counts are confirmed minima of distinct responses to host questions.",
+      "picks": [
+        {
+          "id": "bill-simmons-doc-rivers-2026-06-17",
+          "rank": 1,
+          "subject": "Basketball coaching",
+          "show": "The Bill Simmons Podcast",
+          "episode_title": "2026 Finals Lessons, Giannis’s Next Stop, Brunson’s Apex, and Mike Brown’s Magic Touch With Doc Rivers",
+          "guest": "Doc Rivers",
+          "published_date": "2026-06-17",
+          "listen_url": "https://open.spotify.com/episode/3dnlYc0dZsFCwL0tCW5bL3",
+          "transcript_url": "https://podcasts.happyscribe.com/the-bill-simmons-podcast/2026-finals-lessons-giannis-s-next-stop-brunson-s-apex-and-mike-brown-s-magic-touch-with-doc-rivers",
+          "metadata_url": "https://www.theringer.com/podcasts/the-bill-simmons-podcast/2026/06/16/2026-finals-lessons-gianniss-next-stop-brunsons-apex-and-mike-browns-magic-touch-with-doc-rivers",
+          "question": "From all his conversations with NBA coaches, what worries them most about the job today?",
+          "reaction": "no one's ever asked...",
+          "reaction_count": 1,
+          "count_type": "minimum",
+          "count_note": "One distinct response at 1:26:14 includes both novelty and great-question language; do not count it twice. Whole-page phrase searches returned this qualifying moment only.",
+          "why_listen": "An unexpected question draws Rivers beyond game analysis into the human challenge of keeping a crowded coaching ecosystem aligned.",
+          "older_standout": true,
+          "verified_on": "2026-11-28",
+          "evidence": [
+            {
+              "locator": "1:26:08 question; 1:26:14 reaction",
+              "speaker": "Doc Rivers",
+              "question": "From all his conversations with NBA coaches, what worries them most about the job today?",
+              "reaction": "no one's ever asked",
+              "answer_summary": "Rivers identifies the growing number of coaches, medical staff and other advisers surrounding players, then explains how a shared team culture becomes harder to maintain.",
+              "source_url": "https://podcasts.happyscribe.com/the-bill-simmons-podcast/2026-finals-lessons-giannis-s-next-stop-brunson-s-apex-and-mike-brown-s-magic-touch-with-doc-rivers"
+            }
+          ]
+        },
+        {
+          "id": "conversations-tyler-moxie-2026-11-25",
+          "rank": 2,
+          "subject": "Privacy, technology and risk",
+          "show": "Conversations with Tyler",
+          "episode_title": "Moxie Marlinspike on Cryptography, Privacy, and Mass Surveillance (Ep. 297)",
+          "guest": "Moxie Marlinspike",
+          "published_date": "2026-11-25",
+          "listen_url": "https://conversationswithtyler.com/episodes/moxie-marlinspike/",
+          "transcript_url": "https://conversationswithtyler.com/episodes/moxie-marlinspike/",
+          "metadata_url": "https://conversationswithtyler.com/episodes/moxie-marlinspike/",
+          "question": "What do sailors understand about risk that major AI labs might miss?",
+          "reaction": "very interesting question",
+          "reaction_count": 3,
+          "count_type": "minimum",
+          "count_note": "Two great-question responses and one very-interesting-question response, all addressed to host Tyler Cowen. Count is a confirmed minimum of distinct moments.",
+          "why_listen": "Cowen's questions draw out candid uncertainty about privacy and a vivid account of how nearly drowning changed Marlinspike's understanding of risk.",
+          "older_standout": false,
+          "verified_on": "2026-11-28",
+          "evidence": [
+            {
+              "locator": "Transcript lines 263-267, On Signal section",
+              "speaker": "Moxie Marlinspike",
+              "question": "What would a for-profit Signal look like?",
+              "reaction": "great question",
+              "answer_summary": "Marlinspike admits the counterfactual is uncertain and works through the role of nonprofit status in creating trust in privacy software.",
+              "source_url": "https://conversationswithtyler.com/episodes/moxie-marlinspike/"
+            },
+            {
+              "locator": "Transcript lines 305-310, On nearly drowning in San Francisco Bay section",
+              "speaker": "Moxie Marlinspike",
+              "question": "What do sailors understand about risk that major AI labs might miss?",
+              "reaction": "very interesting question",
+              "answer_summary": "He qualifies what he knows about labs, then reflects on responsibility at sea and almost drowning after a series of small mistakes.",
+              "source_url": "https://conversationswithtyler.com/episodes/moxie-marlinspike/"
+            },
+            {
+              "locator": "Transcript lines 343-356, On hitchhiking section",
+              "speaker": "Moxie Marlinspike",
+              "question": "Why has hitchhiking faded despite a decline in conventional crime?",
+              "reaction": "great question",
+              "answer_summary": "He acknowledges uncertainty and discusses his willingness to pick people up and a recent hitchhiking trip.",
+              "source_url": "https://conversationswithtyler.com/episodes/moxie-marlinspike/"
+            }
+          ]
+        },
+        {
+          "id": "four-finger-discount-brent-forrester-2026-09-10",
+          "rank": 3,
+          "subject": "Comedy writing and animation",
+          "show": "Four Finger Discount (Simpsons Podcast)",
+          "episode_title": "Lemon Of Troy (with Brent Forrester)",
+          "guest": "Brent Forrester",
+          "published_date": "2026-09-10",
+          "listen_url": "https://www.spreaker.com/episode/lemon-of-troy-with-brent-forrester--75038012",
+          "transcript_url": "https://trackpodcasts.com/episodes/lemon-of-troy-with-brent-forrester",
+          "metadata_url": "https://trackpodcasts.com/episodes/lemon-of-troy-with-brent-forrester",
+          "question": "Did James L. Brooks encourage promising but unfinished pitches, or did writers only get a laugh when a joke truly worked?",
+          "reaction": "great question",
+          "reaction_count": 3,
+          "count_type": "minimum",
+          "count_note": "Three explicit good/great-question reactions to hosts. Search audited great question, good question, interesting question, asked, never, thought of, insightful. Machine transcript; timestamps are approximate.",
+          "why_listen": "His detailed comparison of intimidating and encouraging writers' rooms makes a Simpsons conversation into a revealing discussion of creative leadership.",
+          "older_standout": true,
+          "verified_on": "2026-11-28",
+          "evidence": [
+            {
+              "locator": "10:27; lines 113-116",
+              "speaker": "Brent Forrester",
+              "question": "How did Brooks respond to partly successful pitches?",
+              "reaction": "great question",
+              "answer_summary": "He considers how encouragement and honest reactions affect young writers and argues for rooms in which incomplete ideas can be developed.",
+              "source_url": "https://trackpodcasts.com/episodes/lemon-of-troy-with-brent-forrester"
+            },
+            {
+              "locator": "11:34-12:36; lines 116-118",
+              "speaker": "Brent Forrester",
+              "question": "Was this story his only pitch?",
+              "reaction": "good question",
+              "answer_summary": "He recalls bringing one story to pitch meetings, then explains how another writer successfully pitched two stories and one became his assignment.",
+              "source_url": "https://trackpodcasts.com/episodes/lemon-of-troy-with-brent-forrester"
+            },
+            {
+              "locator": "1:19:32-1:20:33; lines 237-239",
+              "speaker": "Brent Forrester",
+              "question": "Did he tailor jokes to particular voice actors?",
+              "reaction": "great question",
+              "answer_summary": "He separates jokes that work on the page from comic performance, then contrasts musicians and trained voice actors delivering similar material.",
+              "source_url": "https://trackpodcasts.com/episodes/lemon-of-troy-with-brent-forrester"
+            }
+          ]
+        },
+        {
+          "id": "mindscape-kyle-harper-2026-10-19",
+          "rank": 4,
+          "subject": "Deep human history and archaeology",
+          "show": "Mindscape",
+          "episode_title": "371 | Kyle Harper on How Humans Have Shaped Life on Earth",
+          "guest": "Kyle Harper",
+          "published_date": "2026-10-19",
+          "listen_url": "https://preposterousuniverse.com/podcast/2026/10/19/371-kyle-harper-on-how-humans-have-shaped-life-on-earth/",
+          "transcript_url": "https://preposterousuniverse.com/podcast/2026/10/19/371-kyle-harper-on-how-humans-have-shaped-life-on-earth/",
+          "metadata_url": "https://preposterousuniverse.com/podcast/2026/10/19/371-kyle-harper-on-how-humans-have-shaped-life-on-earth/",
+          "question": "How far back does the human story go, and where should we draw the line between human and prehuman?",
+          "reaction": "great question",
+          "reaction_count": 2,
+          "count_type": "minimum",
+          "count_note": "Two distinct qualifying guest response moments in the full official transcript. Whole-page searches for good/great/interesting question, asked, thought and never were reviewed. The self-posed interesting-question passage around 14:51 was excluded; the scientifically-tricky-question description around 58:04 was excluded because it describes the field's difficulty rather than appreciatively reacting to the host.",
+          "why_listen": "Simple questions about becoming human and mastering fire draw out careful, vivid reasoning about what archaeological evidence can and cannot tell us.",
+          "older_standout": false,
+          "verified_on": "2026-11-28",
+          "evidence": [
+            {
+              "locator": "Question 17:00.4; reaction 17:15.9; answer through 19:26.6; browser transcript lines 106-111",
+              "speaker": "Kyle Harper",
+              "question": "At what point does humanity begin?",
+              "reaction": "great question",
+              "answer_summary": "Harper distinguishes the broad human lineage from our particular species and tests different possible boundaries. The answer lasts just over two minutes.",
+              "source_url": "https://preposterousuniverse.com/podcast/2026/10/19/371-kyle-harper-on-how-humans-have-shaped-life-on-earth/"
+            },
+            {
+              "locator": "Question 35:33.0; answer begins 35:37.4; reaction at 36:29.4; answer ends 37:05.8; browser transcript lines 160-164",
+              "speaker": "Kyle Harper",
+              "question": "Can we date when humans first controlled fire?",
+              "reaction": "very good question",
+              "answer_summary": "Harper explains why ash and anatomical evidence cannot settle the timing neatly, openly acknowledges debate, and gives a broad estimate. This is one continuing answer to Carroll's question, with a brief host acknowledgement.",
+              "source_url": "https://preposterousuniverse.com/podcast/2026/10/19/371-kyle-harper-on-how-humans-have-shaped-life-on-earth/"
+            }
+          ]
+        },
+        {
+          "id": "radio-atlantic-ross-andersen-2026-11-19",
+          "rank": 5,
+          "subject": "Climate accountability",
+          "show": "Radio Atlantic",
+          "episode_title": "Making Oil Companies Pay for Climate Damages",
+          "guest": "Ross Andersen",
+          "published_date": "2026-11-19",
+          "listen_url": "https://www.theatlantic.com/podcasts/2026/11/suing-our-way-out-of-climate-change/689500/?utm_source=openai",
+          "transcript_url": "https://www.theatlantic.com/podcasts/2026/11/suing-our-way-out-of-climate-change/689500/?utm_source=openai",
+          "metadata_url": "https://www.theatlantic.com/podcasts/2026/11/suing-our-way-out-of-climate-change/689500/?utm_source=openai",
+          "question": "Does climate-attribution science point to humanity collectively, or to individual companies?",
+          "reaction": "great question",
+          "reaction_count": 1,
+          "count_type": "minimum",
+          "count_note": "One explicit great-question reaction; broader compliment about getting to the crux excluded.",
+          "why_listen": "A precise follow-up unlocks a substantive explanation of how climate models and corporate records connect emissions to accountability.",
+          "older_standout": false,
+          "verified_on": "2026-11-28",
+          "evidence": [
+            {
+              "locator": "Host question at transcript line 155; reaction 157; response through 169",
+              "speaker": "Ross Andersen",
+              "question": "Does climate-attribution science point to humanity collectively, or to individual companies?",
+              "reaction": "great question",
+              "answer_summary": "He explains how evidence about human emissions can be combined with historical company records to apportion responsibility.",
+              "source_url": "https://www.theatlantic.com/podcasts/2026/11/suing-our-way-out-of-climate-change/689500/?utm_source=openai"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,20 +1,13 @@
 const queueButton = document.querySelector('#queue-view');
 const heardButton = document.querySelector('#heard-view');
-const editionPicker = document.querySelector('#edition-picker');
-const editionControl = document.querySelector('#edition-control');
-const search = document.querySelector('#search');
 const list = document.querySelector('#episode-list');
 const status = document.querySelector('#results-status');
 const storageNotice = document.querySelector('#storage-notice');
 
 const storagePrefix = 'great-question:heard:v1:';
-const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
-let editions = [];
-let selectedEdition;
-let details = {};
-let episodesById = new Map();
+let episodesById;
 let heard = readHeard();
 let viewingHeard = false;
 let storageAvailable = true;
@@ -45,14 +38,11 @@ function webURL(value) {
   }
 }
 
-function episodeView(pick) {
-  const info = details[pick.id];
+function episodeView(pick, info) {
   return {
     id: pick.id,
     title: pick.episode_title,
     show: pick.show,
-    guest: pick.guest,
-    subject: pick.subject,
     summary: info?.summary || (pick.guest && pick.subject ? `${pick.guest} on ${pick.subject.toLocaleLowerCase()}.` : ''),
     artwork: info?.artwork || '',
     listen: pick.listen_url,
@@ -88,48 +78,25 @@ function availableEpisodes() {
       .sort((a, b) => b.savedAt - a.savedAt)
       .map(({ episode }) => episodesById.get(episode.id) ?? episode);
   }
-  return (selectedEdition?.picks ?? [])
-    .filter(pick => !heard.has(pick.id))
-    .map(pick => episodesById.get(pick.id));
+  return [...episodesById.values()].filter(episode => !heard.has(episode.id));
 }
 
 function renderList() {
-  if (!selectedEdition) return;
-  const query = search.value.trim().toLocaleLowerCase();
-  const episodes = availableEpisodes().filter(episode =>
-    [episode.title, episode.show, episode.guest, episode.subject, episode.summary]
-      .some(text => text?.toLocaleLowerCase().includes(query))
-  );
-  if (episodes.length) {
-    list.innerHTML = episodes.map(renderEpisode).join('');
-  } else {
-    const message = viewingHeard ? 'Your Heard list is empty.' : 'You’re caught up for this edition.';
-    list.innerHTML = query
-      ? '<p class="list-state">No matching episodes. <button id="clear-search" type="button">Clear search</button></p>'
-      : `<p class="list-state">${message}</p>`;
-  }
+  if (!episodesById) return;
+  const episodes = availableEpisodes();
+  const emptyMessage = viewingHeard ? 'Your Heard list is empty.' : 'You’re caught up.';
+  list.innerHTML = episodes.length
+    ? episodes.map(renderEpisode).join('')
+    : `<p class="list-state">${emptyMessage}</p>`;
   list.setAttribute('aria-busy', 'false');
-  return episodes.length;
 }
 
 function setView(showHeard) {
   viewingHeard = showHeard;
   queueButton.setAttribute('aria-pressed', String(!showHeard));
   heardButton.setAttribute('aria-pressed', String(showHeard));
-  editionControl.hidden = showHeard;
-  search.value = '';
   renderList();
   status.textContent = showHeard ? 'Showing heard episodes.' : 'Showing episodes to listen to.';
-}
-
-function changeEdition() {
-  selectedEdition = editions.find(edition => edition.edition_date === editionPicker.value) ?? editions[0];
-  const url = new URL(location.href);
-  if (selectedEdition === editions[0]) url.searchParams.delete('edition');
-  else url.searchParams.set('edition', selectedEdition.edition_date);
-  history.replaceState(null, '', url);
-  search.value = '';
-  renderList();
 }
 
 function moveEpisode(button) {
@@ -170,24 +137,16 @@ async function init() {
       json('./data/catalog.json'),
       json('./data/details.json').catch(() => ({})),
     ]);
-    editions = catalog.editions.sort((a, b) => b.edition_date.localeCompare(a.edition_date));
+    const editions = [...catalog.editions].sort((a, b) => b.edition_date.localeCompare(a.edition_date));
     if (!editions.length) throw new Error('No editions');
-    details = episodeDetails;
-    episodesById = new Map();
+    const episodes = new Map();
     for (const edition of editions) {
       for (const pick of edition.picks) {
-        if (!episodesById.has(pick.id)) episodesById.set(pick.id, episodeView(pick));
+        if (!episodes.has(pick.id)) episodes.set(pick.id, episodeView(pick, episodeDetails[pick.id]));
       }
     }
-    editionPicker.replaceChildren(...editions.map((edition, index) => {
-      const date = dateFormat.format(new Date(`${edition.edition_date}T12:00:00Z`));
-      return new Option(index === 0 ? `Latest · ${date}` : date, edition.edition_date);
-    }));
-    const date = new URLSearchParams(location.search).get('edition');
-    editionPicker.value = editions.find(edition => edition.edition_date === date)?.edition_date ?? editions[0].edition_date;
-    editionPicker.disabled = false;
-    search.disabled = false;
-    changeEdition();
+    episodesById = episodes;
+    renderList();
   } catch (error) {
     console.error(error);
     list.setAttribute('aria-busy', 'false');
@@ -197,20 +156,10 @@ async function init() {
 
 queueButton.addEventListener('click', () => setView(false));
 heardButton.addEventListener('click', () => setView(true));
-editionPicker.addEventListener('change', changeEdition);
-search.addEventListener('input', () => {
-  const count = renderList();
-  if (count !== undefined) status.textContent = `${count} ${count === 1 ? 'episode' : 'episodes'} found.`;
-});
 list.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (button?.matches('.move-episode')) moveEpisode(button);
   if (button?.id === 'retry-load') init();
-  if (button?.id === 'clear-search') {
-    search.value = '';
-    renderList();
-    search.focus();
-  }
 });
 list.addEventListener('error', event => {
   if (event.target.matches('img')) event.target.hidden = true;

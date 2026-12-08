@@ -7,15 +7,12 @@
   <meta name="theme-color" content="#f7f8f5">
   <title>Great Question — podcast picks</title>
   <link rel="canonical" href="https://dansalazar.org/podcast/">
-  <link rel="stylesheet" href="./styles.css?v=2">
-  <script src="./app.js?v=2" type="module"></script>
+  <link rel="stylesheet" href="./styles.css?v=3">
+  <script src="./app.js?v=3" type="module"></script>
 </head>
 <body>
   <a class="skip-link" href="#picks">Skip to episodes</a>
   <div class="page-shell">
-    <header class="site-header">
-      <a class="wordmark" href="https://dansalazar.org" aria-label="Dan Salazar home">dan salazar<span>.</span></a>
-    </header>
     <main id="picks">
       <h1>Great <em>Question.</em></h1>
       <div class="view-bar">
@@ -23,18 +20,8 @@
           <button id="queue-view" type="button" aria-pressed="true" aria-controls="episode-list">To listen</button>
           <button id="heard-view" type="button" aria-pressed="false" aria-controls="episode-list">Heard</button>
         </div>
-        <label id="edition-control" class="edition-control">
-          <span class="sr-only">Edition</span>
-          <select id="edition-picker" disabled><option>Loading editions…</option></select>
-        </label>
       </div>
-      <div class="list-tools">
-        <label class="search-box">
-          <span class="sr-only">Search episodes</span>
-          <input type="search" id="search" placeholder="Search episodes" autocomplete="off" disabled>
-        </label>
-        <p id="storage-notice" hidden>Heard changes last until you reload.</p>
-      </div>
+      <p id="storage-notice" hidden>Heard changes last until you reload.</p>
       <p id="results-status" class="sr-only" role="status"></p>
       <div id="episode-list" class="episode-list" aria-label="Episodes" aria-busy="true" tabindex="-1">
         <p class="list-state">Loading episodes…</p>

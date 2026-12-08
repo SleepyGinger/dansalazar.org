@@ -38,34 +38,67 @@ function webURL(value) {
   }
 }
 
+function listeningService(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password) return '';
+    if (url.hostname === 'open.spotify.com' && /^\/episode\/[a-z0-9]{22}\/?$/i.test(url.pathname)) return 'Spotify';
+    if (['youtube.com', 'www.youtube.com'].includes(url.hostname) && url.pathname === '/watch'
+        && /^[\w-]{11}$/.test(url.searchParams.get('v') ?? '')) return 'YouTube';
+    if (url.hostname === 'youtu.be' && /^\/[\w-]{11}\/?$/.test(url.pathname)) return 'YouTube';
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function episodeArtwork(artwork, externalArtwork) {
+  if (/^artwork\/[a-z0-9-]+\.(webp|jpg|png)$/.test(artwork)) return './' + artwork;
+  try {
+    const url = new URL(externalArtwork);
+    const allowed = ['i.scdn.co', 'i.ytimg.com'].includes(url.hostname) || url.hostname.endsWith('.mzstatic.com');
+    if (url.protocol === 'https:' && allowed && !url.username && !url.password) return url.href;
+  } catch {
+    return '';
+  }
+  return '';
+}
+
 function episodeView(pick, info) {
+  const links = [info?.spotify_url, info?.youtube_url, pick.listen_url];
+  const listen = links.find(url => listeningService(url) === 'Spotify')
+    ?? links.find(url => listeningService(url) === 'YouTube')
+    ?? pick.listen_url;
   return {
     id: pick.id,
     title: pick.episode_title,
     show: pick.show,
     summary: info?.summary || (pick.guest && pick.subject ? `${pick.guest} on ${pick.subject.toLocaleLowerCase()}.` : ''),
     artwork: info?.artwork || '',
-    listen: pick.listen_url,
+    artworkUrl: info?.artwork_url || '',
+    listen,
   };
 }
 
 function renderEpisode(episode) {
-  const { id, title, show, summary, artwork, listen } = episode;
-  const art = /^artwork\/[a-z0-9-]+\.(webp|jpg|png)$/.test(artwork);
+  const { id, title, show, summary, artwork, artworkUrl, listen } = episode;
+  const art = episodeArtwork(artwork, artworkUrl);
   const initials = show.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join('').toUpperCase();
   const url = webURL(listen);
+  const service = listeningService(url);
+  const listenLabel = service || 'Listen';
   const moveLabel = viewingHeard ? 'Restore' : 'Mark heard';
   return `<article class="episode" aria-labelledby="title-${escapeHTML(id)}">
     <div class="episode-art" aria-hidden="true">
       <span>${escapeHTML(initials)}</span>
-      ${art ? `<img src="./${artwork}" alt="" width="128" height="128" loading="lazy" decoding="async">` : ''}
+      ${art ? `<img src="${escapeHTML(art)}" referrerpolicy="no-referrer" alt="" width="128" height="128" loading="lazy" decoding="async">` : ''}
     </div>
     <div class="episode-copy">
       <h2 id="title-${escapeHTML(id)}">${escapeHTML(title)}</h2>
       <p class="show-name">${escapeHTML(show)}</p>
       ${summary ? `<p class="episode-summary">${escapeHTML(summary)}</p>` : ''}
       <div class="episode-actions">
-        ${url ? `<a class="listen-link" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" aria-label="Listen to ${escapeHTML(title)}">Listen</a>` : ''}
+        ${url ? `<a class="listen-link" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" aria-label="Listen to ${escapeHTML(title)}${service ? ` on ${service}` : ''}">${listenLabel}</a>` : ''}
         <button class="move-episode" type="button" data-episode="${escapeHTML(id)}" aria-label="${moveLabel}: ${escapeHTML(title)}">${moveLabel}</button>
       </div>
     </div>

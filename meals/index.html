@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Family Meals</title>
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#fffdf8">
+  <meta name="referrer" content="strict-origin">
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <!-- Inline SVG icon sprite (no external requests) -->
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="icon-yes" viewBox="0 0 20 20">
+        <path d="M4.2 10.6L8 14.4L15.8 5.8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-maybe" viewBox="0 0 20 20">
+        <path d="M3.5 10.4C5.4 7.2 7.8 7.2 10 10C12.2 12.8 14.6 12.8 16.5 9.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-pause" viewBox="0 0 20 20">
+        <rect x="5.5" y="4.5" width="3" height="11" rx="1.2" fill="currentColor"/>
+        <rect x="11.5" y="4.5" width="3" height="11" rx="1.2" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-no" viewBox="0 0 20 20">
+        <path d="M5.5 5.5L14.5 14.5M14.5 5.5L5.5 14.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-unknown" viewBox="0 0 20 20">
+        <path d="M7.1 7.4C7.2 5.7 8.4 4.6 10.1 4.6C11.8 4.6 13 5.6 13 7.1C13 8.4 12.2 9.1 11.1 9.8C10.2 10.3 9.9 10.8 9.9 11.9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="10" cy="15.2" r="1.35" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-star-outline" viewBox="0 0 20 20">
+        <path d="M10 2.6L12.3 7.2L17.4 7.9L13.7 11.5L14.6 16.6L10 14.1L5.4 16.6L6.3 11.5L2.6 7.9L7.7 7.2L10 2.6Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-star-filled" viewBox="0 0 20 20">
+        <path d="M10 2.6L12.3 7.2L17.4 7.9L13.7 11.5L14.6 16.6L10 14.1L5.4 16.6L6.3 11.5L2.6 7.9L7.7 7.2L10 2.6Z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-plus" viewBox="0 0 20 20">
+        <path d="M10 4.2V15.8M4.2 10H15.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-search" viewBox="0 0 20 20">
+        <circle cx="8.8" cy="8.8" r="5.2" fill="none" stroke="currentColor" stroke-width="1.9"/>
+        <path d="M12.8 12.8L16.5 16.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-close" viewBox="0 0 20 20">
+        <path d="M5.5 5.5L14.5 14.5M14.5 5.5L5.5 14.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-note" viewBox="0 0 16 16">
+        <path d="M3 2.5H13V10.5L10 13.5H3V2.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M5.5 5.8H10.5M5.5 8.5H8.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-export" viewBox="0 0 20 20">
+        <path d="M10 3.5V12.2M6.8 8.9L10 12.2L13.2 8.9M4.2 14.8V16H15.8V14.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-import" viewBox="0 0 20 20">
+        <path d="M10 12.5V3.8M6.8 7.1L10 3.8L13.2 7.1M4.2 14.8V16H15.8V14.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-tried" viewBox="0 0 12 12">
+        <circle cx="6" cy="6" r="4" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-untried" viewBox="0 0 12 12">
+        <circle cx="6" cy="6" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <main id="login" class="login">
+    <img src="./mark.svg" alt="" width="64" height="64">
+    <h1>Family Meals</h1>
+    <p>See what everyone likes and pick a few favorites for the week.</p>
+    <button type="button" class="btn btn-primary" id="google" hidden>Sign in with Google</button>
+    <p role="status" id="login-message">Connecting…</p>
+    <noscript>Enable JavaScript to open your family list.</noscript>
+  </main>
+  <div class="notebook" hidden>
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <!-- Bespoke geometric plate & sprout mark -->
+          <svg class="brand-mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" focusable="false">
+            <circle cx="16" cy="17" r="12" fill="#FFFDF8" stroke="#183829" stroke-width="2"/>
+            <circle cx="16" cy="17" r="8.2" fill="none" stroke="#C9C1AF" stroke-width="1.2"/>
+            <path d="M16 21.5V12.5" stroke="#1F6041" stroke-width="2" stroke-linecap="round"/>
+            <path d="M16 14.5C16 10.4 19.6 7.8 23.4 8.2C23.1 12 20.3 15 16 14.5Z" fill="#1F6041"/>
+            <path d="M16 16.5C16 12.8 12.8 10.5 9.2 10.8C9.6 14.4 12.2 17 16 16.5Z" fill="#3B825B"/>
+            <circle cx="16" cy="21.5" r="2.2" fill="#B84B2B"/>
+          </svg>
+          <h1 class="app-title">Family Meals</h1>
+        </div>
+
+        <button type="button" id="add-food-btn" class="btn btn-primary">
+          <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#icon-plus"/></svg>
+          <span>Add food</span>
+        </button>
+      </div>
+
+      <div class="header-meta">
+        <div class="status-strip">
+          <span id="storage-label"></span>
+          <span id="save-status" class="save-status" role="status" aria-live="polite"></span>
+        </div>
+        <div class="backup-actions">
+          <button class="btn-link" id="signout" type="button" hidden>Sign out</button>
+          <button type="button" id="export-btn" class="btn-link">
+            <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-export"/></svg>
+            <span>Export</span>
+          </button>
+          <button type="button" id="import-btn" class="btn-link">
+            <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-import"/></svg>
+            <span>Import</span>
+          </button>
+          <input type="file" id="import-file-input" class="visually-hidden" accept=".json,application/json">
+        </div>
+      </div>
+    </header>
+
+    <div id="alert-region" class="alert-region" hidden></div>
+
+    <section class="toolbar" aria-label="Filter and search foods">
+      <div class="toolbar-row">
+        <div class="search-field">
+          <svg class="icon search-icon" width="15" height="15" aria-hidden="true"><use href="#icon-search"/></svg>
+          <label for="search-input" class="visually-hidden">Search foods or notes</label>
+          <input type="search" id="search-input" class="search-input" placeholder="Search foods" autocomplete="off" spellcheck="false">
+          <button type="button" id="search-clear-btn" class="search-clear" aria-label="Clear search" hidden>
+            <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-close"/></svg>
+          </button>
+        </div>
+
+        <div class="sort-field">
+          <label for="sort-select" class="visually-hidden">Sort foods</label>
+          <select id="sort-select" class="sort-select" aria-label="Sort foods">
+            <option value="agreed">Shared first</option>
+            <option value="alpha">A–Z</option>
+            <option value="shortlist">Starred first</option>
+            <option value="check">Most unknowns</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-row">
+        <div class="segmented" role="group" aria-label="Filter foods">
+          <button type="button" class="seg-btn" data-filter="all" aria-pressed="true">
+            <span class="seg-label">All</span>
+            <span class="seg-count" data-count="all">0</span>
+          </button>
+          <button type="button" class="seg-btn" data-filter="everyone" aria-pressed="false">
+            <span class="seg-label">Everyone</span>
+            <span class="seg-count" data-count="everyone">0</span>
+          </button>
+          <button type="button" class="seg-btn" data-filter="worth" aria-pressed="false">
+            <span class="seg-label">Almost</span>
+            <span class="seg-count" data-count="worth">0</span>
+          </button>
+          <button type="button" class="seg-btn seg-btn-shortlist" data-filter="shortlist" aria-pressed="false">
+            <svg class="icon seg-star" width="13" height="13" aria-hidden="true"><use href="#icon-star-filled"/></svg>
+            <span class="seg-label">Shortlist</span>
+            <span class="seg-count" data-count="shortlist">0</span>
+          </button>
+        </div>
+
+        <button type="button" id="clear-shortlist-btn" class="btn-link clear-shortlist-btn" hidden>
+          Clear shortlist
+        </button>
+      </div>
+      <p class="filter-hint" id="filter-hint" hidden></p>
+    </section>
+
+    <div class="legend" aria-label="Status legend">
+      <span class="legend-item"><span class="legend-swatch status-yes"><svg class="icon" width="11" height="11" aria-hidden="true"><use href="#icon-yes"/></svg></span>Yes</span>
+      <span class="legend-item"><span class="legend-swatch status-maybe"><svg class="icon" width="11" height="11" aria-hidden="true"><use href="#icon-maybe"/></svg></span>Maybe</span>
+      <span class="legend-item"><span class="legend-swatch status-pause"><svg class="icon" width="11" height="11" aria-hidden="true"><use href="#icon-pause"/></svg></span>Not now</span>
+      <span class="legend-item"><span class="legend-swatch status-no"><svg class="icon" width="11" height="11" aria-hidden="true"><use href="#icon-no"/></svg></span>No</span>
+      <span class="legend-item"><span class="legend-swatch status-unknown"><svg class="icon" width="11" height="11" aria-hidden="true"><use href="#icon-unknown"/></svg></span>Unknown</span>
+      <span class="legend-sep" aria-hidden="true"></span>
+      <span class="legend-item"><svg class="icon legend-tried" width="9" height="9" aria-hidden="true"><use href="#icon-tried"/></svg>Tried</span>
+      <span class="legend-item"><svg class="icon legend-untried" width="9" height="9" aria-hidden="true"><use href="#icon-untried"/></svg>Not tried</span>
+      <span class="legend-item"><svg class="icon legend-note" width="11" height="11" aria-hidden="true"><use href="#icon-note"/></svg>Note</span>
+    </div>
+
+    <main id="main-content" class="main-content">
+      <div id="loading-view" class="state-box" role="status">
+        <p>Loading family meals…</p>
+      </div>
+
+      <div id="load-error-view" class="state-box state-box-error" role="alert" hidden>
+        <p class="state-title">Could not load Family Meals</p>
+        <p id="load-error-msg" class="state-detail"></p>
+        <button type="button" id="retry-load-btn" class="btn btn-primary">Try again</button>
+      </div>
+
+      <table id="meals-table" class="meals-table" hidden>
+        <caption class="visually-hidden">Family food preferences by person</caption>
+        <thead>
+          <tr id="table-head-row">
+            <th scope="col" class="col-food">Food</th>
+            <th scope="col" class="col-person"></th>
+            <th scope="col" class="col-person"></th>
+            <th scope="col" class="col-person"></th>
+            <th scope="col" class="col-person"></th>
+          </tr>
+        </thead>
+        <tbody id="meals-tbody"></tbody>
+      </table>
+
+      <div id="empty-view" class="state-box" hidden>
+        <p id="empty-title" class="state-title"></p>
+        <p id="empty-detail" class="state-detail"></p>
+        <div id="empty-actions" class="state-actions"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Quick single-person cell picker dialog -->
+  <dialog id="cell-dialog" class="dialog" aria-labelledby="cell-dialog-title">
+    <form id="cell-form" class="dialog-panel" novalidate>
+      <div class="dialog-header">
+        <div>
+          <h2 id="cell-dialog-title" class="dialog-title"></h2>
+          <p id="cell-dialog-subtitle" class="dialog-subtitle"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close">
+          <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+
+      <div class="dialog-body">
+        <fieldset class="field-group">
+          <legend class="field-label">Will they eat it?</legend>
+          <div id="cell-status-options" class="status-picker" role="radiogroup" aria-label="Will they eat it?"></div>
+        </fieldset>
+
+        <fieldset class="field-group">
+          <legend class="field-label">Eaten before?</legend>
+          <div id="cell-tried-options" class="tried-picker" role="radiogroup" aria-label="Eaten before"></div>
+        </fieldset>
+
+        <div class="field-group">
+          <label for="cell-note-input" class="field-label">Short note <span class="field-opt">(optional)</span></label>
+          <div class="note-input-wrap">
+            <input type="text" id="cell-note-input" class="text-input" maxlength="80" placeholder="e.g. likes it plain or crispy" autocomplete="off">
+            <button type="button" id="cell-note-clear" class="note-clear-btn" aria-label="Clear note" hidden>
+              <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-close"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog>Cancel</button>
+        <button type="submit" id="cell-save-btn" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add / Edit food dialog -->
+  <dialog id="food-dialog" class="dialog dialog-wide" aria-labelledby="food-dialog-title">
+    <form id="food-form" class="dialog-panel" novalidate>
+      <div class="dialog-header">
+        <h2 id="food-dialog-title" class="dialog-title">Add food</h2>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close">
+          <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+
+      <div class="dialog-body">
+        <div class="field-group">
+          <label for="food-name-input" class="field-label">Food or dish name</label>
+          <input type="text" id="food-name-input" class="text-input" maxlength="60" placeholder="e.g. Lentil soup" autocomplete="off" required>
+          <p id="food-name-error" class="field-error" role="alert" hidden></p>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="food-starred-input">
+          <span>Shortlist for the week</span>
+        </label>
+
+        <div class="field-group">
+          <div class="field-label-row">
+            <span class="field-label">Who eats it?</span>
+            <span class="field-opt">Optional</span>
+          </div>
+          <div id="food-people-list" class="people-editor-list"></div>
+        </div>
+
+        <div id="food-delete-zone" class="delete-zone" hidden>
+          <div id="food-delete-initial">
+            <button type="button" id="food-delete-btn" class="btn btn-danger-outline">Delete food</button>
+          </div>
+          <div id="food-delete-confirm" class="delete-confirm" hidden>
+            <span class="delete-confirm-text">Remove this food from the list?</span>
+            <div class="delete-confirm-actions">
+              <button type="button" id="food-delete-cancel" class="btn btn-secondary btn-sm">Keep</button>
+              <button type="button" id="food-delete-yes" class="btn btn-danger btn-sm">Delete</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog>Cancel</button>
+        <button type="submit" id="food-save-btn" class="btn btn-primary">Add food</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirm JSON import overwrite dialog -->
+  <dialog id="import-dialog" class="dialog" aria-labelledby="import-dialog-title">
+    <form id="import-form" class="dialog-panel" novalidate>
+      <div class="dialog-header">
+        <h2 id="import-dialog-title" class="dialog-title">Replace current list?</h2>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close">
+          <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#icon-close"/></svg>
+        </button>
+      </div>
+
+      <div class="dialog-body">
+        <p id="import-summary" class="dialog-copy"></p>
+        <p class="dialog-warning">This overwrites your current foods and notes. Export a backup first if you want to keep a copy.</p>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog>Cancel</button>
+        <button type="submit" id="import-confirm-btn" class="btn btn-primary">Replace data</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

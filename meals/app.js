@@ -1,6 +1,6 @@
-import { load, save, backup, restore, subscribe } from './storage.js?v=3';
-import { mealIdeas, normalizeFoodName } from './ideas.js?v=3';
-import { dishIcon } from './art.js?v=3';
+import { load, save, backup, restore, subscribe } from './storage.js?v=4';
+import { mealIdeas, normalizeFoodName } from './ideas.js?v=4';
+import { dishIcon } from './art.js?v=4';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 

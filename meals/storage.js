@@ -1,8 +1,8 @@
 // One document per existing owner. The website carries no private starter data.
 // The Lunch Map Firebase app name lets returning visitors reuse their sign-in.
-import { initializeApp, getAuth, GoogleAuthProvider, signInWithPopup,
+import { initializeApp, getAuth, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInWithCredential, GoogleAuthProvider, signInWithPopup,
   signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
-  initializeFirestore, disableNetwork, doc, getDocFromServer, onSnapshot, runTransaction, serverTimestamp } from './firebase.js'
+  initializeFirestore, disableNetwork, doc, getDocFromServer, onSnapshot, runTransaction, serverTimestamp } from './firebase.js?v=4'
 
 const config = {
   apiKey: "AIzaSyDe6NoEXexvF3KNKKZwLqPPDDOI6upNKiE",
@@ -10,8 +10,20 @@ const config = {
   projectId: "paternity-planner",
   appId: "1:730313869486:web:0b80b221f20410033f853f",
 }
-const app = initializeApp(config, 'lunch-map')
-const auth = getAuth(app)
+// Redirect sign-in is safe only when this page and Firebase's helper share
+// an origin. On iOS, first reuse any current website login without creating
+// a cross-site auth iframe. A signed-out phone opens the same app on Hosting.
+const authOrigin = 'https://' + config.authDomain
+const sameOrigin = location.origin === authOrigin
+const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const usePhoneSite = ios && location.hostname === 'dansalazar.org'
+const mobileURL = new URL('/meals/?v=4', authOrigin)
+if (['#ideas','#foods','#groceries'].includes(location.hash)) mobileURL.hash = location.hash
+const app = initializeApp(config, sameOrigin ? 'family-meals' : 'lunch-map')
+const auth = usePhoneSite
+  ? initializeAuth(app, {persistence:[indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence]})
+  : getAuth(app)
 const db = initializeFirestore(app, { experimentalForceLongPolling: true })
 const statuses = new Set(['yes', 'no', 'maybe', 'pause', 'unknown'])
 const maxBytes = 750000
@@ -26,13 +38,18 @@ const labelSync = text => {
 }
 const login = byId('login')
 const google = byId('google')
+const sameTab = byId('same-tab')
+const direct = byId('direct-google')
 const message = byId('login-message')
 const notebook = document.querySelector('.notebook')
+sameTab.href = mobileURL.href
 
 function explain(error) {
-  if (error?.code === 'auth/popup-blocked') return 'Allow pop-ups for this page, then try signing in again.'
+  if (error?.code === 'auth/popup-blocked') return 'Your browser blocked the Google window. Try the phone sign-in below.'
+  if (error?.code === 'auth/web-storage-unsupported') return 'Open Family Meals in a regular Safari or Chrome tab to sign in.'
   if (error?.code === 'auth/popup-closed-by-user') return 'Sign-in was closed. Try again when you’re ready.'
-  return 'Couldn’t connect to Google. Check your connection and try again.'
+  if (error?.code === 'auth/redirect-cancelled-by-user') return 'Sign-in was canceled. You can try again.'
+  return 'Couldn’t finish signing in. Try again or use the other sign-in option.'
 }
 
 function removePrivateView() {
@@ -41,45 +58,99 @@ function removePrivateView() {
   location.reload()
 }
 
-google.addEventListener('click', async () => {
+let attempt = 0
+async function signIn(response) {
+  if (usePhoneSite) {
+    location.replace(mobileURL.href)
+    return
+  }
+  const id = ++attempt
   google.disabled = true
-  message.textContent = 'Opening Google…'
+  message.textContent = response ? 'Signing in…' : 'Opening Google…'
+  const timer = setTimeout(() => {
+    if (id !== attempt || auth.currentUser) return
+    google.disabled = false
+    sameTab.hidden = sameOrigin
+    message.textContent = sameOrigin ? 'If Google didn’t open, try the other option.' : 'Finish in the Google window or use phone sign-in.'
+  }, 12000)
   try {
-    const provider = new GoogleAuthProvider()
-    try { await signInWithPopup(auth, provider) }
-    catch (error) {
-      if (error.code !== 'auth/popup-blocked') throw error
-      await signInWithRedirect(auth, provider)
+    if (sameOrigin && response) {
+      // Only Google's button callback supplies this credential. It is passed
+      // directly to Firebase and never put in a link, local storage or a log.
+      await signInWithCredential(auth, GoogleAuthProvider.credential(response.credential))
+    } else if (sameOrigin) {
+      await signInWithRedirect(auth, new GoogleAuthProvider())
+    } else {
+      await signInWithPopup(auth, new GoogleAuthProvider())
     }
   } catch (error) {
+    if (id !== attempt || auth.currentUser) return
     message.textContent = explain(error)
+    sameTab.hidden = sameOrigin
     google.disabled = false
+  } finally { clearTimeout(timer) }
+}
+google.addEventListener('click', () => signIn())
+
+// Google's official button works on the authorized Hosting origin. It never
+// uses Firebase's redirect handler. The native button remains usable even
+// if Google's Identity Services script does not load.
+function offerDirectLogin() {
+  if (!sameOrigin || byId('google-identity')) return
+  const script = document.createElement('script')
+  script.id = 'google-identity'
+  script.src = 'https://accounts.google.com/gsi/client?hl=en'
+  script.async = true
+  script.onload = () => {
+    if (auth.currentUser || !window.google?.accounts?.id) return
+    const identity = window.google.accounts.id
+    identity.initialize({
+      client_id: '730313869486-p9723kpdes3a0vkr0f5c80dcn87at3at.apps.googleusercontent.com',
+      ux_mode: 'popup', auto_select: false,
+      callback: response => {
+        if (!auth.currentUser && response?.credential) signIn(response)
+      }
+    })
+    identity.renderButton(direct, {
+      type:'standard', text:'signin_with', locale:'en', size:'large', theme:'outline',
+      width:Math.min(280, direct.clientWidth || 260)
+    })
+    google.className = 'alternative-login'
+    google.textContent = 'Sign in without a pop-up'
   }
-})
+  document.head.append(script)
+}
 
 byId('signout').addEventListener('click', async () => {
-  if (!confirm('Sign out of Family Meals and the lunch map on this browser?')) return
+  if (!confirm(sameOrigin ? 'Sign out of Family Meals on this browser?' : 'Sign out of Family Meals and the lunch map on this browser?')) return
   try { await signOut(auth) }
   catch { labelSync('Couldn’t sign out. Try again.') }
 })
 
-function account() {
+async function account() {
+  let signInError
+  if (sameOrigin) {
+    try { await getRedirectResult(auth) }
+    catch (error) { signInError = explain(error) }
+  }
   return new Promise((resolve, reject) => {
     const unsubscribe = onAuthStateChanged(auth, user => {
       if (!user) {
+        if (usePhoneSite) {
+          message.textContent = 'Opening phone sign-in…'
+          location.replace(mobileURL.href)
+          return
+        }
         login.hidden = false
         google.hidden = false
         google.disabled = false
-        message.textContent = ''
+        message.textContent = signInError || ''
+        offerDirectLogin()
         return
       }
       unsubscribe()
       resolve(user)
     }, reject)
-    getRedirectResult(auth).catch(error => {
-      message.textContent = explain(error)
-      google.disabled = false
-    })
   })
 }
 

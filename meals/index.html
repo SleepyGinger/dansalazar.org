@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#fffdf8">
   <meta name="referrer" content="strict-origin">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=3">
-  <script type="module" src="./app.js?v=3"></script>
+  <link rel="stylesheet" href="./style.css?v=4">
+  <script type="module" src="./app.js?v=4"></script>
 </head>
 <body>
   <!-- Inline SVG icon sprite (no external requests) -->
@@ -71,8 +71,10 @@
     <img src="./mark.svg" alt="" width="64" height="64">
     <h1>Family Meals</h1>
     <p>Find meals your family likes and keep one grocery list for the week.</p>
+    <div id="direct-google"></div>
     <button type="button" class="btn btn-primary" id="google" hidden>Sign in with Google</button>
     <p role="status" id="login-message">Connecting…</p>
+    <a id="same-tab" hidden>Use phone sign-in</a>
     <noscript>Enable JavaScript to open your family list.</noscript>
   </main>
   <div class="notebook" hidden>

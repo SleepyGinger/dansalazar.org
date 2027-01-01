@@ -1685,3 +1685,8 @@ body:has(dialog[open]) {overflow:hidden}
   .mini-tried-btn {font-size:.72rem;padding-inline:4px}
 }
 .recipe .servings {font-size:.91rem;color:var(--accent);line-height:1.5;margin-top:10px}
+
+#direct-google {display:flex;justify-content:center;min-width:0}
+#direct-google:not(:empty) {min-height:40px;margin:0 auto 12px}
+.alternative-login,#same-tab {border:none;background:none;padding:10px 0;color:var(--accent);font-size:.95rem;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#login-message:empty {display:none}

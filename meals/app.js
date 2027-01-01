@@ -1,6 +1,6 @@
-import { load, save, backup, restore, subscribe } from './storage.js?v=4';
-import { mealIdeas, normalizeFoodName } from './ideas.js?v=4';
-import { dishIcon } from './art.js?v=4';
+import { load, save, backup, restore, subscribe } from './storage.js?v=5';
+import { mealIdeas, normalizeFoodName } from './ideas.js?v=5';
+import { dishIcon } from './art.js?v=5';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -1267,7 +1267,13 @@ const byId = id => document.getElementById(id);
 const views = ['ideas','foods','groceries'];
 const currentPage = () => views.find(name => location.hash === '#' + name) || 'ideas';
 let view = currentPage();
-let ideaFilter = 'all';
+let category = 'main';
+const ideaFilters = new Set();
+const predicates = {
+  quick: idea => idea.minutes > 0 && idea.minutes <= 15,
+  everyone: idea => idea.matches === data.people.length,
+  starred: idea => idea.starred
+};
 let shown = 8;
 let openRecipe = null;
 
@@ -1308,33 +1314,36 @@ function renderPages() {
 }
 
 function renderIdeas() {
-  const ideas = mealIdeas(data);
-  const total = ideas.filter(idea => idea.matches === data.people.length).length;
-  const shortlist = ideas.some(idea => idea.starred);
-  if (ideaFilter === 'starred' && !shortlist) ideaFilter = 'all';
-  const filters = {
-    all: () => true,
-    dinner: idea => idea.dinner,
-    quick: idea => idea.minutes && idea.minutes <= 15,
-    everyone: idea => idea.matches === data.people.length,
-    starred: idea => idea.starred
-  };
+  const all = mealIdeas(data);
+  const ideas = all.filter(idea => idea.category === category);
+  const shortlist = all.some(predicates.starred);
+  if (!shortlist) ideaFilters.delete('starred');
+  for (const btn of document.querySelectorAll('button[data-category]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.category === category));
+  }
   for (const btn of document.querySelectorAll('[data-ideas]')) {
     btn.hidden = btn.dataset.ideas === 'starred' && !shortlist;
-    btn.setAttribute('aria-pressed',String(btn.dataset.ideas === ideaFilter));
+    btn.setAttribute('aria-pressed', String(ideaFilters.has(btn.dataset.ideas)));
   }
-  const list = ideas.filter(filters[ideaFilter]);
-  byId('idea-summary').textContent = total
-    ? (total === 1 ? '1 idea works' : total + ' ideas work') + ' for all four. We skip “No” and “Not now” foods.'
-    : 'We skip all “No” and “Not now” foods and flag any unsure answers.';
+  const activeFilters = [...ideaFilters].map(key => predicates[key]);
+  const list = ideas.filter(idea => activeFilters.every(test => test(idea)));
+  const shared = list.filter(predicates.everyone).length;
+  const count = list.length === 1 ? '1 idea' : list.length + ' ideas';
+  const matched = shared === 1 ? '1 works for all four' : shared + ' work for all four';
+  byId('idea-summary').textContent = list.length
+    ? (shared === list.length ? count + ' for all four' : count + ' · ' + matched)
+    : 'No matching ideas yet';
   const root = byId('recipes');
   const focusedKey = root.contains(document.activeElement) ? document.activeElement.dataset.key : null;
   const frag = document.createDocumentFragment();
   if (!list.length) {
-    const empty = el('div','no-ideas',ideas.length ? 'No matches for this filter yet.' : 'Add a few foods your family likes to see meal ideas here.');
-    empty.append(button(ideas.length ? 'See all ideas' : 'Go to Foods','btn btn-secondary',() => {
-      if (ideas.length) setIdeaFilter('all');
-      else navigate('foods');
+    const empty = el('div','no-ideas',ideas.length
+      ? 'Try fewer filters to see more in this category.'
+      : 'Add a few more foods or update a rating to find ideas in this category.');
+    empty.append(button(ideas.length ? 'Clear filters' : 'Go to Foods','btn btn-secondary',() => {
+      if (!ideas.length) return navigate('foods');
+      ideaFilters.clear();
+      restartIdeas();
     }));
     frag.append(empty);
   }
@@ -1342,6 +1351,7 @@ function renderIdeas() {
   for (const idea of list.slice(0,shown)) {
     const entry = el('article','recipe');
     entry.dataset.recipe = idea.id;
+    entry.dataset.category = idea.category;
     const head = el('div','recipe-head');
     const info = el('div','recipe-info');
     const everyone = idea.matches === data.people.length;
@@ -1422,8 +1432,7 @@ function renderIdeas() {
   root.replaceChildren(frag);
   if (focusedKey) [...root.querySelectorAll('[data-key]')].find(el => el.dataset.key === focusedKey)?.focus({preventScroll:true});
 }
-function setIdeaFilter(name) {
-  ideaFilter = name;
+function restartIdeas() {
   shown = 8;
   openRecipe = null;
   renderIdeas();
@@ -1503,7 +1512,20 @@ function wirePages() {
   window.addEventListener('hashchange',() => {
     if (view !== currentPage()) navigate(currentPage(),false);
   });
-  document.querySelectorAll('[data-ideas]').forEach(b => b.addEventListener('click',() => setIdeaFilter(b.dataset.ideas)));
+  for (const btn of document.querySelectorAll('button[data-category]')) {
+    btn.addEventListener('click',() => {
+      if (category === btn.dataset.category) return;
+      category = btn.dataset.category;
+      restartIdeas();
+    });
+  }
+  for (const btn of document.querySelectorAll('[data-ideas]')) {
+    btn.addEventListener('click',() => {
+      const key = btn.dataset.ideas;
+      if (!ideaFilters.delete(key)) ideaFilters.add(key);
+      restartIdeas();
+    });
+  }
   byId('grocery-input').addEventListener('input',() => { byId('grocery-notice').hidden = true; });
   byId('grocery-form').addEventListener('submit',e => {
     e.preventDefault();

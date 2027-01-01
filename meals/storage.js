@@ -18,7 +18,7 @@ const sameOrigin = location.origin === authOrigin
 const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const usePhoneSite = ios && location.hostname === 'dansalazar.org'
-const mobileURL = new URL('/meals/?v=4', authOrigin)
+const mobileURL = new URL('/meals/?v=5', authOrigin)
 if (['#ideas','#foods','#groceries'].includes(location.hash)) mobileURL.hash = location.hash
 const app = initializeApp(config, sameOrigin ? 'family-meals' : 'lunch-map')
 const auth = usePhoneSite

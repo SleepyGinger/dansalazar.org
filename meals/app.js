@@ -1,4 +1,6 @@
-import { load, save, backup, restore, subscribe } from './storage.js';
+import { load, save, backup, restore, subscribe } from './storage.js?v=3';
+import { mealIdeas, normalizeFoodName } from './ideas.js?v=3';
+import { dishIcon } from './art.js?v=3';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -36,7 +38,6 @@ let lastFailedSaveData = null;
 
 // Dialog contexts & resilient focus restoration
 let lastFocusTarget = null; // { el, type, foodId, personIndex }
-let cellContext = null; // { foodId, personIndex, status, tried }
 let foodContext = null; // { mode: 'add' | 'edit', foodId: string | null, cells: [...] }
 let pendingImportData = null;
 
@@ -70,17 +71,6 @@ const els = {
   emptyTitle: document.getElementById('empty-title'),
   emptyDetail: document.getElementById('empty-detail'),
   emptyActions: document.getElementById('empty-actions'),
-
-  // Cell dialog
-  cellDialog: document.getElementById('cell-dialog'),
-  cellForm: document.getElementById('cell-form'),
-  cellDialogTitle: document.getElementById('cell-dialog-title'),
-  cellDialogSubtitle: document.getElementById('cell-dialog-subtitle'),
-  cellStatusOptions: document.getElementById('cell-status-options'),
-  cellTriedOptions: document.getElementById('cell-tried-options'),
-  cellNoteInput: document.getElementById('cell-note-input'),
-  cellNoteClear: document.getElementById('cell-note-clear'),
-  cellSaveBtn: document.getElementById('cell-save-btn'),
 
   // Food dialog
   foodDialog: document.getElementById('food-dialog'),
@@ -166,8 +156,8 @@ function sanitizeData(raw) {
     return { id, name, starred, cells };
   }).filter((item) => item.name.length > 0);
 
-  // Strictly return only the contracted keys
-  return { people, foods };
+  const groceries = (raw.groceries || []).map(({id, name, done}) => ({id, name, done}));
+  return { people, foods, groceries };
 }
 
 function cloneData(source) {
@@ -213,14 +203,7 @@ function computeAgreementTuple(food) {
     else if (cell.status === 'pause') pause += 1;
     else if (cell.status === 'no') no += 1;
   }
-  // Tier: Everyone (4) > Worth checking (3) > 3 yes other (2) > rest (1)
-  let tier = 1;
-  if (yes === 4) tier = 4;
-  else if (yes === 3 && maybe + unknown === 1) tier = 3;
-  else if (yes === 3) tier = 2;
-
-  const score = yes * 12 + maybe * 4 + unknown * 2 + pause * 1 - no * 8;
-  return { tier, score, yes, no, maybe, unknown };
+  return { yes, blocked: no + pause, maybe };
 }
 
 function compareFoods(a, b) {
@@ -243,10 +226,9 @@ function compareFoods(a, b) {
 
   const ta = computeAgreementTuple(a);
   const tb = computeAgreementTuple(b);
-  if (ta.tier !== tb.tier) return tb.tier - ta.tier;
-  if (ta.score !== tb.score) return tb.score - ta.score;
   if (ta.yes !== tb.yes) return tb.yes - ta.yes;
-  if (ta.no !== tb.no) return ta.no - tb.no;
+  if (ta.blocked !== tb.blocked) return ta.blocked - tb.blocked;
+  if (ta.maybe !== tb.maybe) return tb.maybe - ta.maybe;
   return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 }
 
@@ -256,6 +238,9 @@ function matchesSearch(food, query) {
   return food.cells.some((c) => c.note && c.note.toLowerCase().includes(query));
 }
 
+// Keep rows still while the parent taps across a row. Re-sort on demand,
+// on any filter or view switch, and every time the app opens.
+let heldOrder = null;
 function getVisibleFoods() {
   if (!data) return [];
   const q = searchQuery.trim().toLowerCase();
@@ -267,7 +252,7 @@ function getVisibleFoods() {
       return matchesSearch(food, q);
     })
     .slice()
-    .sort(compareFoods);
+    .sort(heldOrder ? (a,b) => heldOrder.get(a.id) - heldOrder.get(b.id) : compareFoods);
 }
 
 /* ---------- Save status & Alert banner ---------- */
@@ -382,7 +367,7 @@ function commitChange(nextRaw, { successStatus = 'Saved', onUndoInfo = null } = 
       return true;
     } catch (err) {
       if (err.conflict) {
-        showAlert({message:err.message, type:'error'});
+        if (remoteEpoch === epoch) showAlert({message:err.message, type:'error'});
         return false;
       }
       if (myId === latestMutationId) {
@@ -394,7 +379,7 @@ function commitChange(nextRaw, { successStatus = 'Saved', onUndoInfo = null } = 
         const errMsg = err instanceof Error && err.message ? err.message : 'Unable to save changes.';
         setSaveStatus('Save failed', true);
         showAlert({
-          message: `Could not save: ${errMsg}`,
+          message: `Could not save. ${errMsg}`,
           type: 'error',
           actions: [
             {
@@ -441,6 +426,7 @@ function buildCellButton(food, personIndex) {
     `${personName}, ${food.name}: ${statusInfo.label}`,
     describeTried(cell.tried)
   ];
+  labelParts.push('Tap for ' + STATUS_MAP[nextRating(cell.status)].label);
   if (cell.note) {
     labelParts.push(`note: ${cell.note}`);
   }
@@ -450,23 +436,6 @@ function buildCellButton(food, personIndex) {
     btn.title = `${personName}: ${statusInfo.label} (${describeTried(cell.tried)}) — ${cell.note}`;
   } else {
     btn.title = `${personName}: ${statusInfo.label} (${describeTried(cell.tried)})`;
-  }
-
-  // Corner tried indicator:
-  // - Show hollow ring whenever tried === false (even on Yes)
-  // - Show solid dot when tried === true on non-Yes statuses (Yes implies tried)
-  if (cell.tried === false) {
-    const mark = document.createElement('span');
-    mark.className = 'cell-tried-mark';
-    mark.setAttribute('aria-hidden', 'true');
-    mark.appendChild(createSvgIcon('icon-untried', 'icon', 8));
-    btn.appendChild(mark);
-  } else if (cell.tried === true && statusInfo.value !== 'yes') {
-    const mark = document.createElement('span');
-    mark.className = 'cell-tried-mark';
-    mark.setAttribute('aria-hidden', 'true');
-    mark.appendChild(createSvgIcon('icon-tried', 'icon', 8));
-    btn.appendChild(mark);
   }
 
   btn.appendChild(createSvgIcon(statusInfo.icon, 'icon cell-icon', 16));
@@ -527,6 +496,10 @@ function buildFoodRow(food) {
   titleSpan.className = 'food-title';
   titleSpan.textContent = food.name;
   nameBtn.appendChild(titleSpan);
+  const count = document.createElement('span');
+  count.className = 'like-count';
+  count.textContent = food.cells.filter(c => c.status === 'yes').length + ' of 4';
+  nameBtn.appendChild(count);
 
   // Render unobtrusive inline per-person notes right under the food name
   const notes = [];
@@ -644,6 +617,7 @@ function renderEmptyState() {
       clearBtn.className = 'btn btn-secondary';
       clearBtn.textContent = 'Clear search';
       clearBtn.addEventListener('click', () => {
+        heldOrder = null;
         searchQuery = '';
         els.searchInput.value = '';
         els.searchClearBtn.hidden = true;
@@ -750,6 +724,10 @@ function render() {
   els.exportBtn.disabled = false;
   els.importBtn.disabled = false;
 
+  renderPages();
+  if (view !== 'foods') return;
+  byId('resort').hidden = !heldOrder;
+  byId('food-heading').hidden = Boolean(heldOrder);
   renderTableHeaders();
   updateCountsAndFilters();
 
@@ -812,126 +790,30 @@ function wireDialogBehavior(dialog, onClosed) {
   });
 }
 
-/* ---------- Cell Picker Dialog ---------- */
-
-function buildCellPickerButtonsOnce() {
-  if (els.cellStatusOptions.childElementCount === 0) {
-    for (const st of STATUSES) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.setAttribute('role', 'radio');
-      btn.dataset.statusValue = st.value;
-      btn.className = `choice-btn status-${st.value}`;
-      btn.appendChild(createSvgIcon(st.icon, 'icon', 18));
-      const span = document.createElement('span');
-      span.textContent = st.label;
-      btn.appendChild(span);
-
-      btn.addEventListener('click', () => {
-        if (!cellContext) return;
-        cellContext.status = st.value;
-        // Contract rule: A Yes defaults to tried
-        if (st.value === 'yes') {
-          cellContext.tried = true;
-        }
-        syncCellPickerState();
-      });
-      els.cellStatusOptions.appendChild(btn);
-    }
-  }
-
-  if (els.cellTriedOptions.childElementCount === 0) {
-    for (const opt of TRIED_OPTIONS) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.setAttribute('role', 'radio');
-      btn.dataset.triedKey = opt.key;
-      btn.className = 'tried-btn';
-      if (opt.value === true) {
-        btn.appendChild(createSvgIcon('icon-tried', 'icon', 9));
-      } else if (opt.value === false) {
-        btn.appendChild(createSvgIcon('icon-untried', 'icon', 9));
-      }
-      const span = document.createElement('span');
-      span.textContent = opt.label;
-      btn.appendChild(span);
-
-      btn.addEventListener('click', () => {
-        if (!cellContext) return;
-        cellContext.tried = opt.value;
-        syncCellPickerState();
-      });
-      els.cellTriedOptions.appendChild(btn);
-    }
-  }
+function nextRating(status) {
+  return status === 'yes' ? 'no' : status === 'no' ? 'unknown' : 'yes';
 }
 
-function syncCellPickerState() {
-  if (!cellContext) return;
-
-  const statusBtns = els.cellStatusOptions.querySelectorAll('[role="radio"]');
-  for (const btn of statusBtns) {
-    const selected = btn.dataset.statusValue === cellContext.status;
-    btn.setAttribute('aria-checked', selected ? 'true' : 'false');
-    btn.tabIndex = selected ? 0 : -1;
-  }
-
-  const triedKey = cellContext.tried === true ? 'true' : cellContext.tried === false ? 'false' : 'null';
-  const triedBtns = els.cellTriedOptions.querySelectorAll('[role="radio"]');
-  for (const btn of triedBtns) {
-    const selected = btn.dataset.triedKey === triedKey;
-    btn.setAttribute('aria-checked', selected ? 'true' : 'false');
-    btn.tabIndex = selected ? 0 : -1;
-  }
-}
-
-function openCellDialog(foodId, personIndex, triggerEl) {
-  if (!data) return;
-  const food = data.foods.find((f) => f.id === foodId);
+let lastTap = null;
+function rate(foodId, personIndex, status) {
+  const next = cloneData(data);
+  const food = next.foods.find(f => f.id === foodId);
   if (!food) return;
   const cell = food.cells[personIndex];
-
-  cellContext = {
-    foodId,
-    personIndex,
-    status: cell.status,
-    tried: cell.tried
-  };
-
-  els.cellDialogTitle.textContent = food.name;
-  els.cellDialogSubtitle.textContent = data.people[personIndex];
-  els.cellNoteInput.value = cell.note;
-  els.cellNoteClear.hidden = !cell.note;
-
-  buildCellPickerButtonsOnce();
-  syncCellPickerState();
-  openModal(els.cellDialog, triggerEl);
-
-  const selectedRadio = els.cellStatusOptions.querySelector('[aria-checked="true"]');
-  if (selectedRadio) {
-    selectedRadio.focus();
+  const previousData = data;
+  const quickCycle = !status && lastTap?.foodId === foodId && lastTap.personIndex === personIndex &&
+    lastTap.cell === JSON.stringify(cell) && Date.now() - lastTap.time < 4000;
+  const tried = quickCycle ? lastTap.tried : cell.tried;
+  if (view === 'foods' && !heldOrder && sortMode !== 'alpha') {
+    heldOrder = new Map(getVisibleFoods().map((f,i) => [f.id,i]));
   }
-}
-
-function handleCellSubmit(event) {
-  event.preventDefault();
-  if (!data || !cellContext) return;
-
-  const next = cloneData(data);
-  const food = next.foods.find((f) => f.id === cellContext.foodId);
-  if (!food) {
-    closeModal(els.cellDialog);
-    return;
-  }
-
-  food.cells[cellContext.personIndex] = {
-    status: normalizeStatus(cellContext.status),
-    tried: normalizeTried(cellContext.tried),
-    note: els.cellNoteInput.value.trim()
-  };
-
-  closeModal(els.cellDialog);
-  commitChange(next, { successStatus: 'Saved' });
+  cell.status = status || nextRating(cell.status);
+  cell.tried = cell.status === 'yes' ? true : tried;
+  lastTap = status ? null : {foodId,personIndex,tried,cell:JSON.stringify(cell),time:Date.now()};
+  commitChange(next, {onUndoInfo:{
+    message: data.people[personIndex] + ' · ' + food.name + ' · ' + STATUS_MAP[cell.status].label,
+    previousData
+  }});
 }
 
 /* ---------- Add / Edit Food Dialog ---------- */
@@ -949,82 +831,57 @@ function syncPersonCardButtons(card, draft) {
 function renderFoodPeopleEditors() {
   if (!data || !foodContext) return;
   clearElement(els.foodPeopleList);
-
-  for (let i = 0; i < 4; i += 1) {
-    const personName = data.people[i];
-    const draft = foodContext.cells[i];
-
-    const card = document.createElement('div');
-    card.className = 'person-editor-card';
-
-    const top = document.createElement('div');
-    top.className = 'person-editor-top';
-
-    const nameEl = document.createElement('span');
-    nameEl.className = 'person-editor-name';
-    nameEl.textContent = personName;
-    top.appendChild(nameEl);
-
-    const triedGroup = document.createElement('div');
-    triedGroup.className = 'mini-tried-group';
-    triedGroup.setAttribute('role', 'group');
-    triedGroup.setAttribute('aria-label', `${personName} eaten before`);
-
-    for (const opt of TRIED_OPTIONS) {
-      const tBtn = document.createElement('button');
-      tBtn.type = 'button';
-      tBtn.className = 'mini-tried-btn';
-      tBtn.dataset.triedKey = opt.key;
-      tBtn.textContent = opt.shortLabel;
-      tBtn.addEventListener('click', () => {
-        draft.tried = opt.value;
-        syncPersonCardButtons(card, draft);
-      });
-      triedGroup.appendChild(tBtn);
-    }
-    top.appendChild(triedGroup);
-    card.appendChild(top);
-
-    const statusGrid = document.createElement('div');
-    statusGrid.className = 'mini-status-grid';
-    statusGrid.setAttribute('role', 'group');
-    statusGrid.setAttribute('aria-label', `${personName} preference`);
-
-    for (const st of STATUSES) {
-      const sBtn = document.createElement('button');
-      sBtn.type = 'button';
-      sBtn.className = `mini-status-btn status-${st.value}`;
-      sBtn.dataset.statusValue = st.value;
-      sBtn.appendChild(createSvgIcon(st.icon, 'icon', 14));
-      const lbl = document.createElement('span');
-      lbl.textContent = st.label;
-      sBtn.appendChild(lbl);
-      sBtn.addEventListener('click', () => {
-        draft.status = st.value;
-        if (st.value === 'yes') {
-          draft.tried = true;
-        }
-        syncPersonCardButtons(card, draft);
-      });
-      statusGrid.appendChild(sBtn);
-    }
-    card.appendChild(statusGrid);
-
-    const noteInput = document.createElement('input');
-    noteInput.type = 'text';
-    noteInput.className = 'mini-note-input';
-    noteInput.maxLength = 80;
-    noteInput.placeholder = `${personName} note (optional)`;
-    noteInput.setAttribute('aria-label', `Note for ${personName}`);
-    noteInput.value = draft.note;
-    noteInput.addEventListener('input', () => {
-      draft.note = noteInput.value;
+  foodContext.cells.forEach((draft,i) => {
+    const name = data.people[i];
+    const card = el('div','person-editor-card');
+    const top = el('div','person-editor-top');
+    const more = el('div','extra-ratings');
+    more.hidden = true;
+    const options = el('div','mini-status-grid');
+    options.setAttribute('role','group');
+    options.setAttribute('aria-label',name + ' preference');
+    const secondary = el('div','secondary-ratings');
+    const expand = button('More','show-more',() => {
+      more.hidden = !more.hidden;
+      update();
     });
-    card.appendChild(noteInput);
-
-    syncPersonCardButtons(card, draft);
-    els.foodPeopleList.appendChild(card);
-  }
+    const update = () => {
+      syncPersonCardButtons(card,draft);
+      const special = ['maybe','pause'].includes(draft.status);
+      expand.textContent = !more.hidden ? 'Less' : special ? STATUS_MAP[draft.status].label : 'More';
+      expand.setAttribute('aria-expanded',String(!more.hidden));
+      expand.setAttribute('aria-label',name + ' · ' + expand.textContent + ' · notes and other ratings');
+      expand.classList.toggle('special',special);
+    };
+    for (const value of ['yes','no','unknown','pause','maybe']) {
+      const st = STATUS_MAP[value];
+      const b = button(value === 'unknown' ? '?' : st.label, 'mini-status-btn status-' + value, () => {
+        draft.status = value;
+        if (value === 'yes') draft.tried = true;
+        update();
+      });
+      b.dataset.statusValue = value;
+      b.setAttribute('aria-label',name + ' · ' + st.label);
+      (['pause','maybe'].includes(value) ? secondary : options).append(b);
+    }
+    top.append(el('span','person-editor-name',name),options,expand);
+    const tried = el('div','mini-tried-group');
+    for (const opt of TRIED_OPTIONS) {
+      const b = button(opt.label,'mini-tried-btn',() => { draft.tried = opt.value; update(); });
+      b.dataset.triedKey = opt.key;
+      tried.append(b);
+    }
+    const input = el('input','mini-note-input');
+    input.maxLength = 600;
+    input.value = draft.note;
+    input.placeholder = 'Add a note';
+    input.setAttribute('aria-label','Note for ' + name);
+    input.addEventListener('input',() => { draft.note = input.value; });
+    more.append(secondary,el('span','detail-label','Eaten before?'),tried,input);
+    card.append(top,more);
+    els.foodPeopleList.append(card);
+    update();
+  });
 }
 
 function validateFoodName() {
@@ -1087,6 +944,7 @@ function handleFoodSubmit(event) {
     return;
   }
 
+  heldOrder = null;
   const cleanName = els.foodNameInput.value.trim().replace(/\s+/g, ' ');
   const starred = els.foodStarredInput.checked;
   const cells = foodContext.cells.map((c) => normalizeCell(c));
@@ -1104,6 +962,7 @@ function handleFoodSubmit(event) {
     els.searchInput.value = '';
     els.searchClearBtn.hidden = true;
     if (activeFilter !== 'shortlist' || !starred) activeFilter = 'all';
+    if (view !== 'foods') navigate('foods');
     commitChange(next, { successStatus: 'Added' });
     const added = next.foods.at(-1);
     requestAnimationFrame(() => {
@@ -1200,7 +1059,11 @@ async function handleImportFileSelected() {
   if (!file) return;
 
   try {
+    const before = remoteEpoch;
     const restored = await restore(file);
+    if (before !== remoteEpoch) throw Error('The list changed during import. Try again.');
+    const legacy = restored.groceries === undefined;
+    if (legacy) restored.groceries = data.groceries;
     const cleaned = sanitizeData(restored);
     pendingImportData = cleaned;
 
@@ -1211,6 +1074,8 @@ async function handleImportFileSelected() {
       `Replace your current ${currentCount} ${currentCount === 1 ? 'food' : 'foods'} with ` +
       `${incomingCount} ${incomingCount === 1 ? 'food' : 'foods'} for ${namesText}?`;
 
+    els.importSummary.textContent += legacy ? ' Your groceries will stay as they are.' :
+      ' Your grocery list will also be replaced with ' + cleaned.groceries.length + ' items.';
     openModal(els.importDialog, els.importBtn);
     els.importDialog.querySelector('.dialog-footer [data-close-dialog]').focus();
   } catch (err) {
@@ -1228,6 +1093,7 @@ function handleImportConfirm(event) {
   const incoming = pendingImportData;
   pendingImportData = null;
   closeModal(els.importDialog);
+  heldOrder = null;
   commitChange(incoming, { successStatus: 'Backup imported' });
 }
 
@@ -1236,23 +1102,29 @@ function handleImportConfirm(event) {
 function handleExternalUpdate(nextRaw) {
   if (!nextRaw) return;
   const cleaned = sanitizeData(nextRaw);
+  const unsent = lastFailedSaveData || (JSON.stringify(lastCommittedData) !== JSON.stringify(data) ? data : null);
+  lastTap = null;
   remoteEpoch++;
   latestMutationId++;
   lastFailedSaveData = null;
   hideAlert();
   const changedRow = id => JSON.stringify(data.foods.find(f => f.id === id)) !==
     JSON.stringify(cleaned.foods.find(f => f.id === id));
-  const staleDialog = (els.cellDialog.open && cellContext && changedRow(cellContext.foodId)) ||
-    (els.foodDialog.open && foodContext?.foodId && changedRow(foodContext.foodId)) ||
+  heldOrder = null;
+  const staleDialog = (els.foodDialog.open && foodContext?.foodId && changedRow(foodContext.foodId)) ||
     els.importDialog.open;
   if (staleDialog) {
-    [els.cellDialog,els.foodDialog,els.importDialog].forEach(closeModal);
+    [els.foodDialog,els.importDialog].forEach(closeModal);
     showAlert({message:'This item changed elsewhere. Open it again to check the new answer.'});
   }
   data = cleaned;
   lastCommittedData = cloneData(cleaned);
   render();
-  setSaveStatus('Updated', false, 2800);
+  if (unsent && JSON.stringify(unsent) !== JSON.stringify(cleaned)) {
+    setSaveStatus('Check changes',true);
+    showAlert({message:'Another device updated the list. Your latest edit may be missing. Check it before trying again.',
+      type:'error',actions:[{label:'Export my copy',onClick:() => backup(unsent)}]});
+  } else setSaveStatus('Updated', false, 2800);
 }
 
 async function initializeApp() {
@@ -1292,6 +1164,12 @@ async function initializeApp() {
 /* ---------- Event Wiring ---------- */
 
 function wireEvents() {
+  wirePages();
+  byId('resort').addEventListener('click',() => { heldOrder = null; render(); });
+  byId('all-yes').addEventListener('click', () => {
+    foodContext.cells.forEach(c => {c.status = 'yes'; c.tried = true;});
+    renderFoodPeopleEditors();
+  });
   els.addFoodBtn.addEventListener('click', () => openFoodDialog('add', null, els.addFoodBtn));
   els.retryLoadBtn.addEventListener('click', () => initializeApp());
 
@@ -1300,12 +1178,14 @@ function wireEvents() {
   els.importFileInput.addEventListener('change', handleImportFileSelected);
 
   els.searchInput.addEventListener('input', () => {
+    heldOrder = null;
     searchQuery = els.searchInput.value;
     els.searchClearBtn.hidden = searchQuery.length === 0;
     render();
   });
 
   els.searchClearBtn.addEventListener('click', () => {
+    heldOrder = null;
     searchQuery = '';
     els.searchInput.value = '';
     els.searchClearBtn.hidden = true;
@@ -1314,12 +1194,14 @@ function wireEvents() {
   });
 
   els.sortSelect.addEventListener('change', () => {
+    heldOrder = null;
     sortMode = els.sortSelect.value;
     render();
   });
 
   for (const btn of els.filterBtns) {
     btn.addEventListener('click', () => {
+      heldOrder = null;
       activeFilter = btn.dataset.filter;
       render();
     });
@@ -1346,54 +1228,8 @@ function wireEvents() {
 
     const cellBtn = target.closest('.cell-btn');
     if (cellBtn) {
-      openCellDialog(cellBtn.dataset.foodId, Number(cellBtn.dataset.personIndex), cellBtn);
+      rate(cellBtn.dataset.foodId, Number(cellBtn.dataset.personIndex));
     }
-  });
-
-  // Cell dialog events
-  wireDialogBehavior(els.cellDialog, () => {
-    cellContext = null;
-  });
-  els.cellForm.addEventListener('submit', handleCellSubmit);
-  els.cellNoteInput.addEventListener('input', () => {
-    els.cellNoteClear.hidden = els.cellNoteInput.value.length === 0;
-  });
-  els.cellNoteClear.addEventListener('click', () => {
-    els.cellNoteInput.value = '';
-    els.cellNoteClear.hidden = true;
-    els.cellNoteInput.focus();
-  });
-
-  // Keyboard navigation inside radiogroups (Left/Right/Up/Down arrows)
-  els.cellStatusOptions.addEventListener('keydown', (event) => {
-    if (!cellContext) return;
-    const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
-    if (!keys.includes(event.key)) return;
-    event.preventDefault();
-    const curIdx = STATUSES.findIndex((s) => s.value === cellContext.status);
-    const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
-    const nextIdx = (curIdx + delta + STATUSES.length) % STATUSES.length;
-    cellContext.status = STATUSES[nextIdx].value;
-    if (cellContext.status === 'yes') {
-      cellContext.tried = true;
-    }
-    syncCellPickerState();
-    const radios = els.cellStatusOptions.querySelectorAll('[role="radio"]');
-    if (radios[nextIdx]) radios[nextIdx].focus();
-  });
-
-  els.cellTriedOptions.addEventListener('keydown', (event) => {
-    if (!cellContext) return;
-    const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
-    if (!keys.includes(event.key)) return;
-    event.preventDefault();
-    const curIdx = TRIED_OPTIONS.findIndex((o) => o.value === cellContext.tried);
-    const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
-    const nextIdx = (curIdx + delta + TRIED_OPTIONS.length) % TRIED_OPTIONS.length;
-    cellContext.tried = TRIED_OPTIONS[nextIdx].value;
-    syncCellPickerState();
-    const radios = els.cellTriedOptions.querySelectorAll('[role="radio"]');
-    if (radios[nextIdx]) radios[nextIdx].focus();
   });
 
   // Food dialog events
@@ -1423,6 +1259,259 @@ function wireEvents() {
     pendingImportData = null;
   });
   els.importForm.addEventListener('submit', handleImportConfirm);
+}
+
+/* ---------- From a meal to the shared grocery list ---------- */
+
+const byId = id => document.getElementById(id);
+const views = ['ideas','foods','groceries'];
+const currentPage = () => views.find(name => location.hash === '#' + name) || 'ideas';
+let view = currentPage();
+let ideaFilter = 'all';
+let shown = 8;
+let openRecipe = null;
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+function button(label, className, action) {
+  const node = el('button',className,label);
+  node.type = 'button';
+  node.addEventListener('click',action);
+  return node;
+}
+function navigate(name, push = true) {
+  if (!data) return;
+  if (push && view !== name) history.pushState(null, '', '#' + name);
+  view = name;
+  heldOrder = null;
+  byId('grocery-notice').hidden = true;
+  render();
+  window.scrollTo(0,0);
+}
+function renderPages() {
+  document.querySelector('.pages').hidden = false;
+  for (const link of document.querySelectorAll('[data-view]')) {
+    const selected = view === link.dataset.view;
+    if (selected) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+    byId(link.dataset.view).hidden = !selected;
+  }
+  const left = data.groceries.filter(item => !item.done).length;
+  byId('basket-count').textContent = left;
+  byId('basket-count').hidden = left === 0;
+  if (view === 'groceries') renderGroceries(left);
+  if (view === 'ideas') renderIdeas();
+}
+
+function renderIdeas() {
+  const ideas = mealIdeas(data);
+  const total = ideas.filter(idea => idea.matches === data.people.length).length;
+  const shortlist = ideas.some(idea => idea.starred);
+  if (ideaFilter === 'starred' && !shortlist) ideaFilter = 'all';
+  const filters = {
+    all: () => true,
+    dinner: idea => idea.dinner,
+    quick: idea => idea.minutes && idea.minutes <= 15,
+    everyone: idea => idea.matches === data.people.length,
+    starred: idea => idea.starred
+  };
+  for (const btn of document.querySelectorAll('[data-ideas]')) {
+    btn.hidden = btn.dataset.ideas === 'starred' && !shortlist;
+    btn.setAttribute('aria-pressed',String(btn.dataset.ideas === ideaFilter));
+  }
+  const list = ideas.filter(filters[ideaFilter]);
+  byId('idea-summary').textContent = total
+    ? (total === 1 ? '1 idea works' : total + ' ideas work') + ' for all four. We skip “No” and “Not now” foods.'
+    : 'We skip all “No” and “Not now” foods and flag any unsure answers.';
+  const root = byId('recipes');
+  const focusedKey = root.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  const frag = document.createDocumentFragment();
+  if (!list.length) {
+    const empty = el('div','no-ideas',ideas.length ? 'No matches for this filter yet.' : 'Add a few foods your family likes to see meal ideas here.');
+    empty.append(button(ideas.length ? 'See all ideas' : 'Go to Foods','btn btn-secondary',() => {
+      if (ideas.length) setIdeaFilter('all');
+      else navigate('foods');
+    }));
+    frag.append(empty);
+  }
+  const active = new Set(data.groceries.filter(item => !item.done).map(item => normalizeNameKey(item.name)));
+  for (const idea of list.slice(0,shown)) {
+    const entry = el('article','recipe');
+    entry.dataset.recipe = idea.id;
+    const head = el('div','recipe-head');
+    const info = el('div','recipe-info');
+    const everyone = idea.matches === data.people.length;
+    const meta = el('div','recipe-meta');
+    const match = idea.serving ? '✓ A serving for all 4' :
+      !idea.minutes ? idea.matches + ' of 4 like this dish' :
+      everyone ? '✓ All 4 like the ingredients' : idea.matches + ' of 4 like the ingredients';
+    meta.append(el('span',everyone ? 'match full' : 'match', match));
+    if (idea.minutes) meta.append(el('span','time', idea.minutes + ' min'));
+    const title = el('h3','',idea.title);
+    info.append(meta,title);
+    if (idea.minutes) info.append(el('p','ingredients',idea.ingredients.join(' · ')));
+    head.append(dishIcon(idea.ingredients),info);
+    entry.append(head);
+    if (idea.serving) entry.append(el('p','servings',idea.serving.join(' · ')));
+    if (idea.checks.length) {
+      const checks = el('div','recipe-checks');
+      checks.append(el('span','check-label','Check with '),document.createTextNode(idea.checks.join('  /  ')));
+      entry.append(checks);
+    }
+    for (const note of idea.notes) entry.append(el('p','recipe-note',note));
+    const actions = el('div','recipe-actions');
+    const opened = openRecipe === idea.id;
+    const read = button(opened ? 'Close' : idea.minutes ? 'How to make it' : 'Details','directions',() => {
+      openRecipe = opened ? null : idea.id;
+      renderIdeas();
+    });
+    read.dataset.key = idea.id + '-directions';
+    read.setAttribute('aria-expanded',String(opened));
+    const listed = idea.shopping.every(item => active.has(normalizeNameKey(item)));
+    const add = button(listed ? 'View groceries →' : '+ Add to groceries', 'recipe-add' + (listed ? ' listed' : ''), () => {
+      if (listed) navigate('groceries');
+      else addGroceries(idea.shopping);
+    });
+    add.dataset.key = idea.id + '-buy';
+    actions.append(read,add);
+    entry.append(actions);
+    if (opened) {
+      const more = el('div','method');
+      more.append(el('p','',idea.method));
+      const picks = el('div','ingredient-picks');
+      for (const name of idea.shopping) {
+        const onList = active.has(normalizeNameKey(name));
+        const pick = button((onList ? '✓ ' : '+ ') + name,'ingredient',() => addGroceries([name]));
+        pick.disabled = onList;
+        picks.append(pick);
+      }
+      more.append(picks);
+      if (idea.questions.length) {
+        more.append(el('h4','','Do they like it?'));
+        for (const {personIndex, ingredient, status} of idea.questions) {
+          const food = data.foods.find(f => normalizeFoodName(f.name) === normalizeFoodName(ingredient) && f.cells[personIndex].status === status);
+          if (!food) continue;
+          const row = el('div','quick-check');
+          const label = data.people[personIndex] + ' · ' + ingredient.toLowerCase();
+          row.append(el('span','',label));
+          for (const choice of ['yes','no']) {
+            const b = button(STATUS_MAP[choice].label,'quick-' + choice,() => rate(food.id,personIndex,choice));
+            b.setAttribute('aria-label',label + ' · ' + STATUS_MAP[choice].label);
+            row.append(b);
+          }
+          more.append(row);
+        }
+      }
+      entry.append(more);
+    }
+    frag.append(entry);
+  }
+  if (list.length > shown) {
+    const show = button('More ideas (' + (list.length - shown) + ')','btn btn-secondary more-ideas',() => {
+      const oldCount = shown;
+      shown += 8;
+      renderIdeas();
+      root.querySelectorAll('.directions')[oldCount]?.focus({preventScroll:true});
+    });
+    frag.append(show);
+  }
+  root.replaceChildren(frag);
+  if (focusedKey) [...root.querySelectorAll('[data-key]')].find(el => el.dataset.key === focusedKey)?.focus({preventScroll:true});
+}
+function setIdeaFilter(name) {
+  ideaFilter = name;
+  shown = 8;
+  openRecipe = null;
+  renderIdeas();
+}
+
+function addGroceries(names) {
+  const next = cloneData(data);
+  const added = [];
+  for (const raw of names) {
+    const name = raw.trim().replace(/\s+/g,' ');
+    if (!name) continue;
+    const existing = next.groceries.find(item => normalizeNameKey(item.name) === normalizeNameKey(name));
+    if (existing && !existing.done) continue;
+    if (existing) existing.done = false;
+    else next.groceries.push({id:crypto.randomUUID(), name, done:false});
+    added.push(name);
+  }
+  if (next.groceries.length > 500) {
+    showAlert({message:'The list is full. Clear some checked items first.',type:'error'});
+    return false;
+  }
+  if (added.length) {
+    const message = added.length === 1 ? 'Added ' + added[0] : 'Added ' + added.length + ' groceries';
+    commitChange(next,{successStatus:message, onUndoInfo:{message, previousData:data}});
+  } else {
+    byId('grocery-notice').textContent = 'Already on your list.';
+    byId('grocery-notice').hidden = false;
+  }
+  return true;
+}
+function editGroceries(items,message) {
+  const next = cloneData(data);
+  next.groceries = items;
+  commitChange(next, {onUndoInfo:message ? {message,previousData:data} : null});
+}
+function renderGroceries(left) {
+  const have = data.groceries.length - left;
+  const pending = byId('to-buy'), bought = byId('bought');
+  const focus = document.activeElement.dataset.groceryId;
+  pending.replaceChildren();
+  bought.replaceChildren();
+  byId('purchased').hidden = !have;
+  byId('checked-count').textContent = 'Picked up · ' + have;
+  byId('grocery-summary').textContent = left ? left + (left === 1 ? ' item to buy' : ' items to buy') :
+    have ? 'All picked up.' : 'Your list is empty.';
+  byId('empty-groceries').hidden = Boolean(data.groceries.length);
+  for (const item of data.groceries) {
+    const li = el('li');
+    const row = el('label','grocery-item');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.checked = item.done;
+    box.dataset.groceryId = item.id;
+    box.addEventListener('change',() => {
+      editGroceries(data.groceries.map(g => g.id === item.id ? {...g,done:box.checked} : g));
+    });
+    row.append(box,el('span','',item.name));
+    const remove = button('','remove-grocery',() => editGroceries(data.groceries.filter(g => g.id !== item.id),'Removed ' + item.name));
+    remove.append(createSvgIcon('icon-close','icon',15));
+    remove.setAttribute('aria-label','Remove ' + item.name);
+    li.append(row,remove);
+    (item.done ? bought : pending).append(li);
+    if (focus === item.id) box.focus({preventScroll:true});
+  }
+}
+
+function wirePages() {
+  document.querySelector('.notebook').addEventListener('click',e => {
+    const link = e.target.closest('a[href^="#"]');
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const name = link.hash.slice(1);
+    if (!views.includes(name)) return;
+    e.preventDefault();
+    navigate(name);
+  });
+  window.addEventListener('popstate',() => navigate(currentPage(),false));
+  window.addEventListener('hashchange',() => {
+    if (view !== currentPage()) navigate(currentPage(),false);
+  });
+  document.querySelectorAll('[data-ideas]').forEach(b => b.addEventListener('click',() => setIdeaFilter(b.dataset.ideas)));
+  byId('grocery-input').addEventListener('input',() => { byId('grocery-notice').hidden = true; });
+  byId('grocery-form').addEventListener('submit',e => {
+    e.preventDefault();
+    const input = byId('grocery-input');
+    if (input.value.trim() && addGroceries([input.value])) input.value = '';
+    input.focus();
+  });
+  byId('clear-checked').addEventListener('click',() => editGroceries(data.groceries.filter(g => !g.done),'Cleared checked items'));
 }
 
 wireEvents();

@@ -140,7 +140,8 @@ export function subscribe(callback) {
 
 export async function save(data) {
   const value = validate(data)
-  if (new Blob([JSON.stringify(value)]).size > maxBytes) throw Error('The list is full. Export it before removing foods.')
+  const keepGroceries = data.groceries === undefined
+  const full = Error('The list is full. Export it before removing items.')
   if (!navigator.onLine) throw Error('Reconnect to save your changes.')
   const expected = revision
   const conflict = Error('This list changed on another device. Check the latest list and edit again.')
@@ -150,7 +151,11 @@ export async function save(data) {
   try {
     const changed = await runTransaction(db, async transaction => {
       const snapshot = await transaction.get(ref)
-      if (snapshot.data()?.revision !== expected) return snapshot
+      const record = snapshot.data()
+      if (record?.revision !== expected) return snapshot
+      // A food-only edit must never clear a shopping list. Only [] clears it.
+      if (keepGroceries) value.groceries = validateGroceries(record.groceries)
+      if (backupBlob(value).size > maxBytes) throw full
       transaction.update(ref, {
         ...value, revision: expected + 1, updatedAt: serverTimestamp()
       })
@@ -165,6 +170,7 @@ export async function save(data) {
   } catch (error) {
     if (error.conflict) throw error
     labelSync('Not saved')
+    if (error === full) throw error
     throw Error('Check your connection and try again.')
   } finally {
     inFlight = null
@@ -187,25 +193,38 @@ function label(value, length, empty = false) {
   check(typeof value === 'string' && value.length <= length && (empty || value.trim()))
   return value.trim()
 }
-function validate(data) {
-  check(Array.isArray(data?.people) && data.people.length === 4)
-  const people = data.people.map(name => label(name, 32))
-  check(Array.isArray(data.foods) && data.foods.length <= 2000)
+// Foods and groceries have separate namespaces. Either list can contain an
+// item called "Rice", even if the other list already has the same name or ID.
+function validateItems(items, limit, details) {
+  check(Array.isArray(items) && items.length <= limit)
   const ids = new Set(), names = new Set()
-  const foods = data.foods.map(food => {
-    const id = label(food?.id, 80), name = label(food.name, 120)
-    const key = name.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ')
+  return items.map(item => {
+    const id = label(item?.id, 80), name = label(item.name, 120)
+    const key = name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
     check(/^[a-z0-9_-]+$/i.test(id) && !ids.has(id) && !names.has(key))
     ids.add(id)
     names.add(key)
+    return {id, name, ...details(item)}
+  })
+}
+function validateGroceries(items = []) {
+  return validateItems(items, 500, item => {
+    check(typeof item.done === 'boolean')
+    return {done: item.done}
+  })
+}
+function validate(data) {
+  check(Array.isArray(data?.people) && data.people.length === 4)
+  const people = data.people.map(name => label(name, 32))
+  const foods = validateItems(data.foods, 2000, food => {
     check(typeof food.starred === 'boolean' && Array.isArray(food.cells) && food.cells.length === 4)
     const cells = food.cells.map(cell => {
       check(statuses.has(cell?.status) && [true, false, null].includes(cell.tried))
       return {status: cell.status, tried: cell.tried, note: label(cell.note, 600, true)}
     })
-    return {id, name, starred: food.starred, cells}
+    return {starred: food.starred, cells}
   })
-  return {people, foods}
+  return {people, foods, groceries: validateGroceries(data.groceries)}
 }
 
 export async function restore(file) {
@@ -215,13 +234,18 @@ export async function restore(file) {
     check(document?.version === 1 || document?.version === undefined)
     const data = validate(document)
     check(data.people.every((name,i) => name === currentNames[i]))
+    // Old backups have no shopping list. Keep that distinct from an empty one.
+    if (document.groceries === undefined) delete data.groceries
     return data
   } catch {
     throw Error('Couldn’t open that backup. Choose a backup for the same four people, in the same order.')
   }
 }
+function backupBlob(value) {
+  return new Blob([JSON.stringify({version:1, ...value})], {type:'application/json'})
+}
 export function backup(data) {
-  const blob = new Blob([JSON.stringify({version:1, ...validate(data)})], {type:'application/json'})
+  const blob = backupBlob(validate(data))
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
   link.download = 'Family Meals ' + new Date().toISOString().slice(0,10) + '.json'

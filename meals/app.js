@@ -1,6 +1,7 @@
-import { load, save, backup, restore, subscribe } from './storage.js?v=5';
-import { mealIdeas, normalizeFoodName } from './ideas.js?v=5';
-import { dishIcon } from './art.js?v=5';
+import { load, save, backup, restore, subscribe } from './storage.js?v=6';
+import { mealIdeas, normalizeFoodName } from './ideas.js?v=6';
+import { createPlanner } from './week.js?v=6';
+import { dishIcon } from './art.js?v=6';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -157,7 +158,8 @@ function sanitizeData(raw) {
   }).filter((item) => item.name.length > 0);
 
   const groceries = (raw.groceries || []).map(({id, name, done}) => ({id, name, done}));
-  return { people, foods, groceries };
+  const plan = (raw.plan || []).map(entry => ({...entry,shopping:[...entry.shopping]}));
+  return { people, foods, groceries, plan };
 }
 
 function cloneData(source) {
@@ -1064,6 +1066,8 @@ async function handleImportFileSelected() {
     if (before !== remoteEpoch) throw Error('The list changed during import. Try again.');
     const legacy = restored.groceries === undefined;
     if (legacy) restored.groceries = data.groceries;
+    const keepPlan = restored.plan === undefined;
+    if (keepPlan) restored.plan = data.plan;
     const cleaned = sanitizeData(restored);
     pendingImportData = cleaned;
 
@@ -1076,6 +1080,8 @@ async function handleImportFileSelected() {
 
     els.importSummary.textContent += legacy ? ' Your groceries will stay as they are.' :
       ' Your grocery list will also be replaced with ' + cleaned.groceries.length + ' items.';
+    els.importSummary.textContent += keepPlan ? ' Your calendar will stay as it is.' :
+      ' Your calendar will be replaced with ' + cleaned.plan.length + ' planned meals.';
     openModal(els.importDialog, els.importBtn);
     els.importDialog.querySelector('.dialog-footer [data-close-dialog]').focus();
   } catch (err) {
@@ -1112,9 +1118,9 @@ function handleExternalUpdate(nextRaw) {
     JSON.stringify(cleaned.foods.find(f => f.id === id));
   heldOrder = null;
   const staleDialog = (els.foodDialog.open && foodContext?.foodId && changedRow(foodContext.foodId)) ||
-    els.importDialog.open;
+    els.importDialog.open || byId('plan-dialog').open;
   if (staleDialog) {
-    [els.foodDialog,els.importDialog].forEach(closeModal);
+    [els.foodDialog,els.importDialog,byId('plan-dialog')].forEach(closeModal);
     showAlert({message:'This item changed elsewhere. Open it again to check the new answer.'});
   }
   data = cleaned;
@@ -1264,18 +1270,29 @@ function wireEvents() {
 /* ---------- From a meal to the shared grocery list ---------- */
 
 const byId = id => document.getElementById(id);
-const views = ['ideas','foods','groceries'];
+const views = ['ideas','week','foods','groceries'];
 const currentPage = () => views.find(name => location.hash === '#' + name) || 'ideas';
 let view = currentPage();
 let category = 'main';
 const ideaFilters = new Set();
 const predicates = {
+  latin: idea => idea.latin,
+  plate: idea => idea.plate || idea.ingredients.includes('Broccoli'),
   quick: idea => idea.minutes > 0 && idea.minutes <= 15,
   everyone: idea => idea.matches === data.people.length,
   starred: idea => idea.starred
 };
 let shown = 8;
 let openRecipe = null;
+let order = null;
+function matchesQuery(idea,query) {
+  const fold = value => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const terms = fold(query.trim()).split(/\s+/);
+  const text = fold([idea.title,...idea.ingredients,...idea.shopping].join(' '));
+  return terms.every(term => text.includes(term));
+}
+const planner = createPlanner({getData:() => data,getIdeas:() => mealIdeas(data),el,button,
+  commitChange,openModal,closeModal,wireDialogBehavior,addGroceries,normalizeNameKey,showAlert,navigate,matchesQuery});
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -1311,6 +1328,7 @@ function renderPages() {
   byId('basket-count').hidden = left === 0;
   if (view === 'groceries') renderGroceries(left);
   if (view === 'ideas') renderIdeas();
+  if (view === 'week') planner.render();
 }
 
 function renderIdeas() {
@@ -1322,11 +1340,15 @@ function renderIdeas() {
     btn.setAttribute('aria-pressed', String(btn.dataset.category === category));
   }
   for (const btn of document.querySelectorAll('[data-ideas]')) {
-    btn.hidden = btn.dataset.ideas === 'starred' && !shortlist;
+    btn.hidden = (btn.dataset.ideas === 'starred' && !shortlist) ||
+      (category !== 'main' && ['latin','plate'].includes(btn.dataset.ideas));
     btn.setAttribute('aria-pressed', String(ideaFilters.has(btn.dataset.ideas)));
   }
   const activeFilters = [...ideaFilters].map(key => predicates[key]);
-  const list = ideas.filter(idea => activeFilters.every(test => test(idea)));
+  const query = byId('find-recipe').value;
+  const list = ideas.filter(idea => activeFilters.every(test => test(idea)) && matchesQuery(idea,query));
+  if (order) list.sort((a,b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity));
+  byId('mix-recipes').disabled = list.length < 2;
   const shared = list.filter(predicates.everyone).length;
   const count = list.length === 1 ? '1 idea' : list.length + ' ideas';
   const matched = shared === 1 ? '1 works for all four' : shared + ' work for all four';
@@ -1338,11 +1360,12 @@ function renderIdeas() {
   const frag = document.createDocumentFragment();
   if (!list.length) {
     const empty = el('div','no-ideas',ideas.length
-      ? 'Try fewer filters to see more in this category.'
+      ? 'Try another search or clear the filters.'
       : 'Add a few more foods or update a rating to find ideas in this category.');
     empty.append(button(ideas.length ? 'Clear filters' : 'Go to Foods','btn btn-secondary',() => {
       if (!ideas.length) return navigate('foods');
       ideaFilters.clear();
+      byId('find-recipe').value = '';
       restartIdeas();
     }));
     frag.append(empty);
@@ -1356,16 +1379,27 @@ function renderIdeas() {
     const info = el('div','recipe-info');
     const everyone = idea.matches === data.people.length;
     const meta = el('div','recipe-meta');
-    const match = idea.serving ? '✓ A serving for all 4' :
+    const match = idea.plate && !everyone ? (idea.latin ? 'Latin · Try something new' : 'Try something new') :
+      idea.serving ? '✓ A serving for all 4' :
       !idea.minutes ? idea.matches + ' of 4 like this dish' :
       everyone ? '✓ All 4 like the ingredients' : idea.matches + ' of 4 like the ingredients';
-    meta.append(el('span',everyone ? 'match full' : 'match', match));
+    meta.append(el('span',everyone ? 'match full' : idea.plate ? 'match explore' : 'match', match));
     if (idea.minutes) meta.append(el('span','time', idea.minutes + ' min'));
     const title = el('h3','',idea.title);
     info.append(meta,title);
-    if (idea.minutes) info.append(el('p','ingredients',idea.ingredients.join(' · ')));
-    head.append(dishIcon(idea.ingredients),info);
+    if (idea.minutes) {
+      const summary = idea.plate ? idea.ingredients.slice(0,4) : idea.ingredients;
+      const extra = idea.ingredients.length - summary.length;
+      info.append(el('p','ingredients',summary.join(' · ') + (extra ? ' +' + extra : '')));
+    }
+    head.append(dishIcon(idea.ingredients,idea.title),info);
     entry.append(head);
+    const planned = planner.plannedFor(idea);
+    if (planned) {
+      const link = el('a','planned-when','Planned · '+planned+' →');
+      link.href = '#week';
+      entry.append(link);
+    }
     if (idea.serving) entry.append(el('p','servings',idea.serving.join(' · ')));
     if (idea.checks.length) {
       const checks = el('div','recipe-checks');
@@ -1375,23 +1409,34 @@ function renderIdeas() {
     for (const note of idea.notes) entry.append(el('p','recipe-note',note));
     const actions = el('div','recipe-actions');
     const opened = openRecipe === idea.id;
-    const read = button(opened ? 'Close' : idea.minutes ? 'How to make it' : 'Details','directions',() => {
+    const read = button(opened ? 'Close' : idea.minutes ? 'Recipe' : 'Details','directions',() => {
       openRecipe = opened ? null : idea.id;
       renderIdeas();
     });
     read.dataset.key = idea.id + '-directions';
     read.setAttribute('aria-expanded',String(opened));
     const listed = idea.shopping.every(item => active.has(normalizeNameKey(item)));
-    const add = button(listed ? 'View groceries →' : '+ Add to groceries', 'recipe-add' + (listed ? ' listed' : ''), () => {
+    const add = button(listed ? 'Groceries →' : '+ Groceries', 'recipe-add' + (listed ? ' listed' : ''), () => {
       if (listed) navigate('groceries');
       else addGroceries(idea.shopping);
     });
     add.dataset.key = idea.id + '-buy';
+    add.setAttribute('aria-label',listed ? 'View groceries' : 'Add to groceries');
     actions.append(read,add);
+    if (idea.category === 'main') {
+      const plan = button('+ Plan','btn btn-primary recipe-plan',() => planner.schedule(idea));
+      plan.dataset.key = idea.id + '-plan';
+      plan.setAttribute('aria-label','Plan '+idea.title);
+      actions.append(plan);
+    }
     entry.append(actions);
     if (opened) {
       const more = el('div','method');
+      if (idea.plate) more.append(el('h4','','Serves four'));
       more.append(el('p','',idea.method));
+      if (idea.missing?.length) {
+        more.append(el('p','unrated','Not rated yet · '+idea.missing.join(', ')));
+      }
       const picks = el('div','ingredient-picks');
       for (const name of idea.shopping) {
         const onList = active.has(normalizeNameKey(name));
@@ -1516,6 +1561,9 @@ function wirePages() {
     btn.addEventListener('click',() => {
       if (category === btn.dataset.category) return;
       category = btn.dataset.category;
+      ideaFilters.delete('latin');
+      ideaFilters.delete('plate');
+      byId('find-recipe').value = '';
       restartIdeas();
     });
   }
@@ -1526,6 +1574,17 @@ function wirePages() {
       restartIdeas();
     });
   }
+  byId('find-recipe').addEventListener('input',restartIdeas);
+  byId('mix-recipes').addEventListener('click',() => {
+    const ids = mealIdeas(data).map(meal => meal.id);
+    const first = byId('recipes').querySelector('article')?.dataset.recipe;
+    for (let i=ids.length-1; i>0; i--) {
+      const j = Math.floor(Math.random()*(i+1));
+      [ids[i],ids[j]] = [ids[j],ids[i]];
+    }
+    order = new Map(ids.map((id,i) => [id,id === first ? ids.length : i]));
+    restartIdeas();
+  });
   byId('grocery-input').addEventListener('input',() => { byId('grocery-notice').hidden = true; });
   byId('grocery-form').addEventListener('submit',e => {
     e.preventDefault();

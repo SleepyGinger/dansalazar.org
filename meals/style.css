@@ -1705,3 +1705,102 @@ body:has(dialog[open]) {overflow:hidden}
 #direct-google:not(:empty) {min-height:40px;margin:0 auto 12px}
 .alternative-login,#same-tab {border:none;background:none;padding:10px 0;color:var(--accent);font-size:.95rem;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 #login-message:empty {display:none}
+
+/* Search and planning stay within a thumb's reach on narrow screens. */
+.idea-tools {display:flex;align-items:center;gap:14px;margin:0 0 10px;max-width:510px}
+.idea-tools input {flex:1;min-width:0;background:var(--sheet)}
+#mix-recipes {min-height:42px;color:var(--accent);font-size:.88rem}
+#mix-recipes:disabled {opacity:.5}
+.match.explore {color:#954121}
+.method .unrated {font-size:.85rem;color:var(--maybe-fg);margin-top:12px}
+.recipe-plan {min-height:42px;border-radius:9px;padding-inline:18px}
+.recipe .recipe-actions {gap:10px}
+.recipe-actions .directions {margin-right:6px}
+.recipe .recipe-add {margin-left:auto}
+#week {padding-bottom:85px}
+#week .page-lead {display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px}
+#week .page-lead p {grid-column:1}
+#week .page-lead button {grid-column:2;grid-row:1 / 3}
+.calendar {width:100%;min-width:0;color:var(--ink)}
+.week-bar {display:flex;align-items:center;justify-content:space-between;background:var(--paper);border:1px solid var(--rule);border-radius:10px}
+.week-bar strong {font:700 1.16rem var(--font-editorial);letter-spacing:-.015em}
+.week-arrow {display:grid;place-content:center;font:normal 1.95rem/1 var(--font-sans);padding:0 0 5px;width:48px;height:44px;border:0;border-radius:9px;background:none;color:var(--accent);cursor:pointer}
+.week-line {display:grid;grid-template-columns:48px repeat(2,minmax(0,1fr));gap:7px;text-align:center;align-items:stretch}
+.week-columns {font-size:.88rem;color:var(--ink-secondary);font-weight:600;min-height:41px;align-items:center}
+.week-columns .btn-link {color:var(--accent);font-size:.83rem;padding:0;min-height:40px;justify-content:center}
+.week-day {padding:5px 0;border-top:1px solid var(--rule)}
+.week-day time {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:8px;font-size:.76rem;line-height:1.15;color:var(--ink-secondary);min-height:48px}
+.week-day time strong {font-size:1.07rem;color:var(--ink);font-variant-numeric:tabular-nums}
+.week-day time[aria-current],.week-day time[aria-current] strong {color:#fff;background:var(--accent)}
+.week-slot {min-height:48px;border:1px dashed var(--rule-strong);border-radius:8px;color:var(--accent);background:var(--sheet-alt);font-size:1.28rem;cursor:pointer;overflow-wrap:anywhere;padding:6px;line-height:1.24}
+.week-slot.filled {font-size:.88rem;font-weight:600;color:var(--yes-fg);background:var(--accent-soft);border:1px solid transparent}
+.week-ideas {display:inline-block;padding:17px 0;color:var(--accent);font-size:.94rem;font-weight:600;text-underline-offset:4px}
+#plan-dialog .dialog-body>* {flex:none}
+#plan-dialog .dialog-body {gap:10px;overflow-wrap:anywhere}
+#plan-dialog .dialog-copy {line-height:1.55}
+#plan-dialog .dialog-header {align-items:center}
+#plan-dialog .dialog-title:focus {outline:none}
+#plan-dialog .btn {min-height:44px}
+.plan-edit,.custom-meal {display:flex;gap:8px}
+.plan-edit button {flex:1}
+.plan-title {margin:0;font:700 1.3rem/1.2 var(--font-editorial)}
+.plan-items {font-size:.9rem;line-height:1.5;color:var(--ink-secondary);margin:0}
+.plan-results {border-top:1px solid var(--rule)}
+.plan-option {display:flex;align-items:center;justify-content:space-between;gap:8px;border:none;border-bottom:1px solid var(--rule);width:100%;padding:12px 5px;min-height:56px;text-align:left;background:transparent;color:var(--ink);cursor:pointer;font-size:1rem;font-weight:600;line-height:1.22}
+.plan-option small {display:block;margin-top:4px;font-size:.8rem;color:var(--ink-secondary);font-weight:400}
+.plan-option span:last-child {font-size:1.2rem;color:var(--accent)}
+.custom-meal {position:sticky;top:-14px;margin:-6px 0;padding:6px 0;background:var(--sheet)}
+.custom-meal input {flex:1;min-width:0;background:var(--sheet)}
+.custom-meal button:disabled {opacity:.55;cursor:default}
+.shopping-choices {border-top:1px solid var(--rule)}
+.shopping-choices .grocery-item {min-height:47px;border-bottom:1px solid var(--rule);font-size:.96rem}
+.shopping-choices small {margin-left:auto;color:var(--ink-muted)}
+.shopping-choices + .btn {position:sticky;bottom:0}
+@media(hover:hover) {
+  .week-slot:hover,.week-arrow:hover,.plan-option:hover {background:var(--yes-bg);border-color:var(--yes-border)}
+  .week-slot.filled:hover {background:#d7e9dc}
+}
+@media(min-width:720px) {
+  .recipe .recipe-add {margin-left:0}
+  .recipe .recipe-actions {gap:16px}
+  .recipe-actions .directions {margin-right:12px}
+  #week .week-line {grid-template-columns:84px repeat(2,minmax(0,1fr));gap:12px}
+  #week .week-day {padding:7px 0}
+  #week .week-slot {min-height:54px;padding:8px 12px}
+  #week .week-slot.filled {font-size:1rem}
+  #week .week-day time {flex-direction:row;gap:5px;font-size:.91rem}
+  #week .week-bar strong {font-size:1.36rem}
+  #week .week-columns {font-size:1rem}
+  #week .week-columns .btn-link {font-size:.94rem}
+}
+@media(max-width:480px) {
+  .pages {gap:5px}
+  .pages a {font-size:.86rem;gap:4px;white-space:nowrap}
+  .idea-filters {gap:5px}
+  .idea-filters button {font-size:.79rem;min-height:38px;padding-inline:7px}
+  .idea-filters button .icon {display:none}
+  .recipe .recipe-actions {gap:7px}
+  .recipe-plan {padding-inline:14px}
+  .week-line {gap:5px;grid-template-columns:42px repeat(2,minmax(0,1fr))}
+  .week-slot.filled {font-size:.82rem}
+  #plan-dialog .dialog-body {padding-inline:11px}
+  #plan-dialog .week-slot.filled {font-size:.8rem}
+  #plan-dialog .dialog-title {font-size:1.23rem}
+  .week-bar strong {font-size:1.07rem}
+  .custom-meal input {padding-inline:7px}
+  .custom-meal button {padding-inline:10px}
+}
+@media(max-width:370px) {
+  .pages a {font-size:.8rem;gap:2px;padding:0}
+  .idea-filters button {font-size:.75rem;padding-inline:5px}
+  .recipe-plan {padding-inline:10px}
+  .recipe .recipe-actions {gap:5px}
+  .recipe h3 {font-size:1.2rem}
+  #week .page-lead button {font-size:.8rem;padding-inline:9px}
+  .week-arrow {width:40px}
+  .week-slot.filled {font-size:.78rem}
+  .week-bar strong {font-size:1rem}
+}
+
+.planned-when {font-weight:600;color:var(--accent);width:fit-content;font-size:.88rem;line-height:1.45;padding:8px 0;text-underline-offset:3px}
+.method h4:first-child {margin-top:0}

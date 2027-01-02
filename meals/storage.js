@@ -18,8 +18,8 @@ const sameOrigin = location.origin === authOrigin
 const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const usePhoneSite = ios && location.hostname === 'dansalazar.org'
-const mobileURL = new URL('/meals/?v=5', authOrigin)
-if (['#ideas','#foods','#groceries'].includes(location.hash)) mobileURL.hash = location.hash
+const mobileURL = new URL('/meals/?v=6', authOrigin)
+if (['#ideas','#week','#foods','#groceries'].includes(location.hash)) mobileURL.hash = location.hash
 const app = initializeApp(config, sameOrigin ? 'family-meals' : 'lunch-map')
 const auth = usePhoneSite
   ? initializeAuth(app, {persistence:[indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence]})
@@ -212,6 +212,7 @@ export function subscribe(callback) {
 export async function save(data) {
   const value = validate(data)
   const keepGroceries = data.groceries === undefined
+  const keepPlan = data.plan === undefined
   const full = Error('The list is full. Export it before removing items.')
   if (!navigator.onLine) throw Error('Reconnect to save your changes.')
   const expected = revision
@@ -224,8 +225,9 @@ export async function save(data) {
       const snapshot = await transaction.get(ref)
       const record = snapshot.data()
       if (record?.revision !== expected) return snapshot
-      // A food-only edit must never clear a shopping list. Only [] clears it.
+      // Legacy backups omit these lists. Only an explicit [] clears one.
       if (keepGroceries) value.groceries = validateGroceries(record.groceries)
+      if (keepPlan) value.plan = validatePlan(record.plan)
       if (backupBlob(value).size > maxBytes) throw full
       transaction.update(ref, {
         ...value, revision: expected + 1, updatedAt: serverTimestamp()
@@ -284,6 +286,28 @@ function validateGroceries(items = []) {
     return {done: item.done}
   })
 }
+function validatePlan(entries = []) {
+  check(Array.isArray(entries) && entries.length <= 1000)
+  const occupied = new Set()
+  return entries.map(entry => {
+    const date = label(entry?.date, 10)
+    const slot = entry.slot
+    // Validate the calendar day independently of the device's time zone.
+    check(/^\d{4}-\d{2}-\d{2}$/.test(date))
+    const day = new Date(date + 'T00:00:00Z')
+    check(Number.isFinite(day.getTime()) && day.toISOString().slice(0,10) === date)
+    check((slot === 'lunch' || slot === 'dinner') && !occupied.has(date + slot))
+    occupied.add(date + slot)
+    check(Array.isArray(entry.shopping) && entry.shopping.length <= 24)
+    return {
+      date, slot,
+      recipeId: label(entry.recipeId, 120, true),
+      title: label(entry.title, 120),
+      shopping: entry.shopping.map(name => label(name, 120)),
+      method: label(entry.method, 1500, true)
+    }
+  })
+}
 function validate(data) {
   check(Array.isArray(data?.people) && data.people.length === 4)
   const people = data.people.map(name => label(name, 32))
@@ -295,7 +319,7 @@ function validate(data) {
     })
     return {starred: food.starred, cells}
   })
-  return {people, foods, groceries: validateGroceries(data.groceries)}
+  return {people, foods, groceries: validateGroceries(data.groceries), plan: validatePlan(data.plan)}
 }
 
 export async function restore(file) {
@@ -305,8 +329,9 @@ export async function restore(file) {
     check(document?.version === 1 || document?.version === undefined)
     const data = validate(document)
     check(data.people.every((name,i) => name === currentNames[i]))
-    // Old backups have no shopping list. Keep that distinct from an empty one.
+    // Keep omitted lists distinct from empty ones for older backup formats.
     if (document.groceries === undefined) delete data.groceries
+    if (document.plan === undefined) delete data.plan
     return data
   } catch {
     throw Error('Couldn’t open that backup. Choose a backup for the same four people, in the same order.')

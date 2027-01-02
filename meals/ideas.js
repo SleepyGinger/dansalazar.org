@@ -1,4 +1,7 @@
+import { PLATES } from './plates.js?v=6';
+
 const SHOPPING_MAP = Object.freeze({
+  'Bagels and cream cheese': ['Bagels','Cream cheese'],
   'Scrambled eggs': 'Eggs',
   'Scrambled eggs with cheese': ['Eggs','Cheese'],
   'Oatmeal': 'Oats',
@@ -18,6 +21,12 @@ const CUSTOM_DISH_PATTERN =
   /\b(?:soup|stew|pasta|noodles?|pizza|tacos?|burritos?|quesadillas?|sandwich(?:es)?|wraps?|burgers?|curry|bowl|salad|casserole|bake|oatmeal|pancakes?|waffles?|omelettes?|omelets?|risotto|lasagna|ramen|dumplings?|meatballs?|frittata|stir\s+fry|fried\s+rice|grilled\s+cheese|mac\s+and\s+cheese|pot\s+pie)\b/i;
 
 export const RECIPES = Object.freeze([
+  {
+    id: 'toasted-bagels', category: 'breakfast',
+    title: 'Bagels and cream cheese', minutes: 5,
+    ingredients: ['Bagels and cream cheese'],
+    method: 'Split the bagels and toast the cut sides until golden. Let them cool briefly and spread with cream cheese.'
+  },
   {
     id: 'turkey-club', category: 'main',
     title: 'Turkey and avocado club sandwiches',
@@ -640,9 +649,14 @@ function buildShoppingList(ingredients) {
 
 function evaluateRecipe(recipe, people, foodMap, isCustomSingle) {
   const matchedFoods = [];
+  const missing = [];
 
   for (const ingredient of recipe.ingredients) {
     const food = foodMap.get(normalizeFoodName(ingredient));
+    if (!food && recipe.plate) {
+      missing.push(ingredient);
+      continue;
+    }
     if (!food || food.blockedExtra) return null;
     matchedFoods.push({ ingredient, food });
   }
@@ -669,7 +683,7 @@ function evaluateRecipe(recipe, people, foodMap, isCustomSingle) {
     const personName = people[i];
     const checkItems = [];
     const seenCheckItems = new Set();
-    let likesAll = true;
+    let likesAll = !missing.length;
 
     for (const { ingredient, food } of matchedFoods) {
       const cell = food.cells[i] || { status: 'unknown', notes: [] };
@@ -710,6 +724,9 @@ function evaluateRecipe(recipe, people, foodMap, isCustomSingle) {
   return {
     result: {
       id: recipe.id,
+      plate: !!recipe.plate,
+      latin: !!recipe.latin,
+      missing,
       title: recipe.title,
       minutes: recipe.minutes,
       ingredients: [...recipe.ingredients],
@@ -836,10 +853,10 @@ export function mealIdeas(data) {
     : [];
 
   const foodMap = buildFoodMap(data.foods, people.length);
-  if (foodMap.size === 0) return [];
+  if (!people.length) return [];
 
   const ranked = [];
-  const knownTitles = new Set([...RECIPES, ...MIX_AND_MATCH].map(r => normalizeFoodName(r.title)));
+  const knownTitles = new Set([...RECIPES, ...MIX_AND_MATCH, ...PLATES].map(r => normalizeFoodName(r.title)));
   for (const recipe of MIX_AND_MATCH) {
     const evaluated = buildPlates(recipe, people, foodMap);
     if (evaluated) ranked.push(evaluated);
@@ -893,5 +910,16 @@ export function mealIdeas(data) {
     else distinct.push(entry.result);
     used.add(key);
   }
-  return distinct.concat(repeats).sort((a,b) => b.matches - a.matches);
+  const familiar = distinct.concat(repeats).sort((a,b) => b.matches - a.matches);
+  // Alternate new plates with familiar suggestions. A missing rating is never
+  // a vote, and an explicit no or pause still removes the suggestion.
+  const plates = PLATES.map(recipe => evaluateRecipe({...recipe,plate:true},people,foodMap,false))
+    .filter(Boolean).map(entry => entry.result);
+  const mains = familiar.filter(idea => idea.category === 'main');
+  const mixed = [];
+  for (let i=0; i<Math.max(plates.length,mains.length); i++) {
+    if (plates[i]) mixed.push(plates[i]);
+    if (mains[i]) mixed.push(mains[i]);
+  }
+  return mixed.concat(familiar.filter(idea => idea.category !== 'main'));
 }
